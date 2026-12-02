@@ -1,0 +1,5 @@
+# The committed art was made with these exact versions (Python 3.9.6). Other versions should
+# work, but k-means and quantisation may then differ by a few pixels from the committed files.
+numpy==2.0.2
+scipy==1.13.1
+Pillow==11.3.0
