@@ -75,7 +75,10 @@ its own copy, without these changes.
   The anchor divides each hour's brightness and colour multipliers by their noon values. It
   works fully at noon and fades out with daylight², so 1100 and 1300 now sit just under 1200
   (about 99.5%), 0800–0900 and 1500–1600 are 3–6% darker than before, and the night hours
-  (1800–0600) don't change. `1200` is never touched. `NOON_ANCHOR=no bash generate.sh` gives C3X's look.
+  (1800–0600) don't change. On top of that, no palette colour may be brighter than the same
+  colour at 1200: contrast and saturation alone would lift snow and white walls about 1% over
+  noon at 1000–1400. So for every sheet, every pixel at every hour is at most as bright as at
+  1200. `1200` is never touched. `NOON_ANCHOR=no bash generate.sh` gives C3X's look.
 - **macOS.** `generate.sh` runs on macOS's bash 3.2. C3X's copy uses `${var,,}`, which needs
   bash 4.
 

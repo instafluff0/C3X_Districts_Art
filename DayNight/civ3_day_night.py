@@ -9,7 +9,8 @@ Highlights:
        so #00FF00 no longer exists anywhere in the palette.
 - Palette-only tinting; indices preserved (except the optional index remap).
 - Noon-neutral zone keeps ~10:00–14:00 close to base 1200.
-- --noon-anchor tints relative to the model's noon, so 1200 stays the brightest hour.
+- --noon-anchor tints relative to the model's noon, and caps every palette entry at its
+  1200 brightness, so 1200 stays the brightest hour for every sheet.
 - Stronger nighttime blue response using the existing --blue knob,
   with an additional night-only hue shift (blue up, red/green down).
 
@@ -454,6 +455,25 @@ def anchor_to_noon(params: dict, noon_params: dict) -> dict:
     return out
 
 
+def _luma(rgb: Tuple[float, float, float]) -> float:
+    r, g, b = rgb
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def cap_to_noon(nrgb: Tuple[int, int, int], noon_rgb: Tuple[int, int, int]) -> Tuple[int, int, int]:
+    """
+    Scale a tinted colour down (hue kept) so it is no brighter than the same palette entry
+    at 1200. anchor_to_noon() keeps the hour's average under noon, but the global contrast
+    and saturation can still lift the brightest entries (snow, white walls) about 1% over
+    noon at 1000-1400. Channels are rounded down, so the result is never brighter.
+    """
+    y, y_noon = _luma(nrgb), _luma(noon_rgb)
+    if y <= y_noon:
+        return nrgb
+    s = y_noon / y
+    return (int(nrgb[0] * s), int(nrgb[1] * s), int(nrgb[2] * s))
+
+
 def _apply_saturation(rgb: Tuple[float, float, float], sat: float) -> Tuple[float, float, float]:
     r, g, b = rgb
     gray = (r + g + b) / 3.0
@@ -740,6 +760,9 @@ def adjust_palette_for_time(
             ng = int(round((1.0 - noon_w) * ng + noon_w * g))
             nb = int(round((1.0 - noon_w) * nb + noon_w * b))
 
+        if noon_anchor:
+            nr, ng, nb = cap_to_noon((nr, ng, nb), (r, g, b))
+
         nr, ng, nb = _nudge_if_reserved((nr, ng, nb), reserved_color_set, (r, g, b))
 
         out[3 * i + 0] = nr
@@ -901,8 +924,8 @@ def main():
     p.add_argument("--noon-window-soft", type=float, default=0.7,
                    help="Soft edge (hours) for window ramps (0=hard).")
     p.add_argument("--noon-anchor", action="store_true",
-                   help="Tint each hour relative to the model's own noon, so no hour is brighter than "
-                        "the 1200 source (off = C3X's look).")
+                   help="Tint each hour relative to the model's own noon and cap every colour at its 1200 "
+                        "brightness, so no hour is brighter than the 1200 source (off = C3X's look).")
 
     # Index remap control
     g = p.add_mutually_exclusive_group()
