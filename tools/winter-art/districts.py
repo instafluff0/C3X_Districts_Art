@@ -106,7 +106,7 @@ def protected_mask(name, shape):
     m = np.zeros(shape, bool)
     if "EntertainmentComplex" not in name:
         return m
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "DayNight_patched"))
+    sys.path.insert(0, paths.DAYNIGHT_SCRIPTS)
     from protected_pixels import PROTECTED_RANGES_ENT_COMPLEX
     for (x1, y1), (x2, y2) in PROTECTED_RANGES_ENT_COMPLEX:
         m[min(y1, y2):max(y1, y2) + 1, min(x1, x2):max(x1, x2) + 1] = True

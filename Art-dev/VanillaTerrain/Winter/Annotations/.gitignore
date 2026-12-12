@@ -1,1 +1,13 @@
+# generate.sh fills in the Summer annotations a season lacks; those copies are not committed.
 *_lights.pcx
+# The snowy Winter cities have their own annotations.
+!rAMER_lights.PCX
+!rASIAN_lights.PCX
+!rEURO_lights.PCX
+!rMIDEAST_lights.PCX
+!rROMAN_lights.PCX
+!AMERWALL_lights.PCX
+!ASIANWALL_lights.PCX
+!EUROWALL_lights.PCX
+!MIDEASTWALL_lights.PCX
+!ROMANWALL_lights.PCX

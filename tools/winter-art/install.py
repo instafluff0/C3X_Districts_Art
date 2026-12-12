@@ -1,4 +1,5 @@
 """Install the winter city and district art from Art-dev/ into a C3X mod folder.
+(Cities come from Art-dev/VanillaTerrain/Winter, districts from Art-dev/Districts/Winter.)
 
 usage: install.py <C3X folder> [check|install|restore] [--force]
 
@@ -18,7 +19,7 @@ Backups go to work/backup/<C3X folder name>/<path under Art/> ($WINTER_WORK move
 existing backup is never overwritten. Needs only the Python standard library.
 """
 import os, sys, shutil, hashlib
-from paths import ART_DEV, HERE, WORK
+from paths import art_dev, HERE, WORK
 
 MANIFEST = os.path.join(HERE, "stock_r28.md5")
 
@@ -47,7 +48,7 @@ def plan(mod, force):
     out = []
     for line in open(MANIFEST):
         stock, rel = line.rstrip("\n").split("  ", 1)
-        winter = os.path.join(ART_DEV, rel)
+        winter = art_dev(rel)
         assert os.path.isfile(winter), f"missing from Art-dev: {rel}"
         game = resolve(mod, f"Art/{rel}")
         if game is None:
@@ -111,7 +112,7 @@ if __name__ == "__main__":
                 b = os.path.join(dirpath, f)
                 rel = os.path.relpath(b, backup).replace(os.sep, "/")
                 game = resolve(mod, f"Art/{rel}")
-                winter = os.path.join(ART_DEV, rel)
+                winter = art_dev(rel)
                 if game and not force and os.path.isfile(winter) and md5(game) != md5(winter):
                     print("left alone (no longer the winter version):", rel)
                     skipped += 1

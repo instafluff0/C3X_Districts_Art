@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Sandbox replica of DayNight/generate.sh process_art_set for one season/hour.
+# Sandbox replica of tools/daynight/generate.sh process_art_set for one season/hour.
 # usage: dryrun.sh <season_dir_in_sandbox> <hour>
 set -euo pipefail
 S="$(cd "$(dirname "$0")" && pwd)"
-DNS="${DNS:-$S/DayNight_patched}"   # or point DNS at C3X's own DayNight scripts
+DNS="${DNS:-$S/../daynight}"   # or point DNS at C3X's own DayNight scripts
 PY="${PY:-python3}"; export PYTHONDONTWRITEBYTECODE=1
 data_dir="$1"; ONLY_HOUR="$2"; NOON_SUBFOLDER=1200
 eval "$(sed -n '/^WARMTH=/,/^BLEND_MODE=/p' "$DNS/generate.sh")"

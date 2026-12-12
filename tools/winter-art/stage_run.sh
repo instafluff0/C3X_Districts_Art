@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Staging replica of DayNight/generate.sh process_art_set for ONE season folder.
+# Staging replica of tools/daynight/generate.sh process_art_set for ONE season folder.
 # usage: stage_run.sh <season_dir> [hour]   (hour omitted = all 0100..2400)
-# Uses the patched script copy in ./DayNight_patched by default (override with DNS=...).
+# Uses the scripts in ../daynight by default (override with DNS=...).
 set -euo pipefail
 S="$(cd "$(dirname "$0")" && pwd)"
-DNS="${DNS:-$S/DayNight_patched}"
+DNS="${DNS:-$S/../daynight}"
 PY="${PY:-python3}"; export PYTHONDONTWRITEBYTECODE=1
 data_dir="$1"; ONLY_HOUR="${2:-}"; NOON_SUBFOLDER=1200
 HOUR_ARGS=(); [[ -n "$ONLY_HOUR" ]] && HOUR_ARGS=( --only-hour "$ONLY_HOUR" )

@@ -5,9 +5,10 @@ sheets. Every hour is included, and every file is a strict Civ3 PCX.
 
 | Path (from the repo root) | What | Files |
 |---|---|---|
-| `Art-dev/DayNight/Winter/` | The 10 city sheets (`rAMER rASIAN rEURO rMIDEAST rROMAN`, `AMERWALL … ROMANWALL`): `1200`, the other 23 hours, `Annotations` | 250 |
+| `Art-dev/VanillaTerrain/Winter/` | The 10 city sheets (`rAMER rASIAN rEURO rMIDEAST rROMAN`, `AMERWALL … ROMANWALL`): `1200`, the other 23 hours, `Annotations`. Its `1200` also holds the Winter terrain. | 250 |
 | `Art-dev/Districts/Winter/` | 49 district sheets: `1200`, the other 23 hours, and 48 `Annotations` | 1224 |
-| `tools/winter-art/` | This folder: the generator, validators, day/night pipeline and installer | |
+| `tools/winter-art/` | This folder: the generator, validators and installer | |
+| `tools/daynight/` | The day/night scripts the pipeline runs (shared with the other seasons) | |
 
 - **`NaturalWonders.pcx`.** The copy in `Art-dev/Districts/Winter/1200/` is separate, earlier
   work. It isn't part of this set, and the tools leave it alone.
@@ -97,16 +98,22 @@ cp work/districts/1200/* $S/1200/; cp work/districts/Annotations/* $S/Annotation
 
 **Publishing the result**
 
-- **Base set.** Copy the staged `1200`, hour and `Annotations` folders over the ones in
-  `Art-dev/DayNight/Winter` or `Art-dev/Districts/Winter`. The scenario-only sheets belong in
-  the scenario repo, not here.
-- **Check before committing.** Run `$PY dvalidate.py ../../Art-dev/Districts/Winter` and
-  `strict_validate.py` on `Art-dev`.
+- **Base set.** Copy the staged files in `1200`, the hour folders and `Annotations` over the
+  ones in `Art-dev/VanillaTerrain/Winter` (cities) or `Art-dev/Districts/Winter`. Copy files,
+  not whole folders: `VanillaTerrain/Winter/1200` also holds the terrain. The scenario-only
+  sheets belong in the scenario repo, not here.
+- **Check before committing.** Run `$PY dvalidate.py ../../Art-dev/Districts/Winter`, and
+  `strict_validate.py ../../Art-dev/VanillaTerrain/Winter/1200` with the 10 city names.
 - **Stock files changed.** If the stock files changed, update `stock_r28.md5` too.
 
 **Verified 2026-12-02.** Run from this folder against the stock R28 art, every step above
 reproduced the committed files byte for byte: all 1474 base files and the 4 scenario-only
 sheets.
+
+**Rechecked 2026-12-12**, after the day/night scripts moved to `tools/daynight` and the cities
+to `Art-dev/VanillaTerrain/Winter`. From the committed `1200` and `Annotations`, `stage_run.sh`
+and the normalizers rebuilt all 230 city and 1127 district hour files byte for byte, and so did
+`tools/daynight/generate.sh` plus the normalizers for 0300.
 
 **Previews.** Each script's usage is at its top.
 
@@ -190,8 +197,8 @@ surrounding snow: lit areas are about `#E8F0FB` and shade is bluish.
 
 ## How the hours are made
 
-`stage_run.sh <season dir>` repeats C3X's `DayNight/generate.sh` → `process_art_set` for one
-season folder. It reads every setting from `DayNight_patched/generate.sh`.
+`stage_run.sh <season dir>` repeats [`tools/daynight/generate.sh`](../daynight/README.md) →
+`process_art_set` for one season folder, and reads every setting from it.
 
 1. It copies `Annotations/*_lights.pcx` into `1200/`.
 2. `civ3_day_night.py` copies each sheet into every hour folder and re-tints only the palette.
@@ -204,10 +211,10 @@ After that, `normalize_hours.py` (cities) or `dnormalize.py` (districts) puts 25
 back. `civ3_day_night.py` blackens it, though no pixel uses it. The normalizers also restore
 the stock header. They check that indices and RGB are unchanged.
 
-**Patched script.** `DayNight_patched/` is a copy of C3X's DayNight scripts with one change.
+**The quantiser fix.** `tools/daynight/` holds C3X's DayNight scripts with one change.
 `civ3_city_lights.py`'s `save_with_palette_and_magic` quantises only opaque pixels, into
 0–253. Upstream quantises to 256 colours and only pins magenta, so about 20 opaque pixels per
-file land on 254. That bug is still in C3X's script, and today's stock Summer, Fall and Spring
+file land on 254. That bug is still in C3X's own copy, and today's stock Summer, Fall and Spring
 night files show it.
 
 **Pipeline check.** `dryrun.sh` runs one hour the same way. Fed the stock art and
@@ -216,11 +223,11 @@ differ only by quantiser noise and that bug.
 
 **Notes**
 
-- **Don't run `generate.sh` as is for this.** It reprocesses every season of both DayNight and
-  Districts.
+- **Use `stage_run.sh`, not `generate.sh`, for this.** `generate.sh` processes every season in
+  its build folders, and it doesn't run the normalizers.
 - **Older copies of `civ3_day_night.py`.** Some older copies glob `*.pcx` case-sensitively and
-  silently skip the uppercase `.PCX` city files. Use the copy here, or C3X's current one
-  through `DNS=… ./stage_run.sh`.
+  silently skip the uppercase `.PCX` city files. Use the copy in `tools/daynight/` (the
+  default), or another through `DNS=… ./stage_run.sh`.
 - **Not included.** `DESTROY.PCX` (ruins) isn't in this set; it could go through the same
   generator.
 
@@ -228,11 +235,11 @@ differ only by quantiser noise and that bug.
 
 | File | What |
 |---|---|
-| `paths.py` | Every location the tools use: `C3X_STOCK_ART`, `SCENARIO_STOCK_ART`, `WINTER_WORK` |
+| `paths.py` | Every location the tools use: `C3X_STOCK_ART`, `SCENARIO_STOCK_ART`, `WINTER_WORK`, and which `Art-dev` folder holds each game file |
 | `winterize.py`, `wlib.py` | The snow model and shared helpers |
 | `civ3pcx.py` | Palette building, quantisation, the PCX writer and basic checks |
 | `build.py`, `annot.py`, `strict_validate.py`, `normalize_hours.py` | Cities |
 | `districts.py`, `dannot.py`, `dvalidate.py`, `dnormalize.py` | Districts (per-sheet settings live in `districts.CONF`) |
-| `stage_run.sh`, `dryrun.sh`, `DayNight_patched/` | The day/night pipeline |
+| `stage_run.sh`, `dryrun.sh` | Run the day/night scripts in `../daynight/` on one season |
 | `install.py`, `stock_r28.md5` | Installing into a C3X folder |
 | `preview.py`, `sheets.py`, `cycle_sheet.py`, `zoom.py`, `dpreview.py`, `dmosaic.py`, `dcycle.py` | Previews |
