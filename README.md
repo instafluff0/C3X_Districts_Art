@@ -1,23 +1,29 @@
 # C3X_Districts_Art
 
-Art sources for C3X's districts, seasons and day/night cycle, and the tools that build the game's
-art from them.
+Art for C3X's districts, seasonal cycle and day/night cycle, and the scripts that build the
+game's art from it. `Art/` and `DayNight/` are laid out like the same folders in C3X.
 
-| Folder | What | Game folder |
-|---|---|---|
-| `Art-dev/VanillaTerrain/<Season>/` | Each season's terrain and city sheets (`1200`) and light `Annotations` | `Art/DayNight/<Season>` |
-| `Art-dev/Districts/<Season>/` | District light annotations (Summer) and the snowy Winter districts | `Art/Districts/<Season>` |
-| `Art-dev/Districts-dev/` | Working files for the district sheets | |
-| `Art-dev/NewTerrain/`, `Art-dev/Animations/` | Other art in progress | |
-| [`tools/daynight/`](tools/daynight/README.md) | Builds every hour of the day/night art, for every season | |
-| [`tools/winter-art/`](tools/winter-art/README.md) | Snow for the Winter cities and districts, and its installer | |
+| Folder | What |
+|---|---|
+| `Art/DayNight/<Season>/` | Each season's terrain and city sheets at noon (`1200`), and the light `Annotations` that say where the night lights go |
+| `Art/Districts/<Season>/` | The same for the district sheets, plus the district buttons and icons |
+| `Art-dev/` | Working files: PNG canvases and layers, the Winter Terrain mod it started from, animations |
+| [`DayNight/`](DayNight/README.md) | Builds every hour of every season into `dist/` and zips the release |
+| [`DayNight/winter-art/`](DayNight/winter-art/README.md) | Snow for the Winter cities and districts |
+| `dist/` | What `DayNight/generate.sh` builds. Git ignores it. |
 
-The Summer district sheets (`Art/Districts/Summer/1200`) and the district buttons ship with C3X
-itself, so the finished files live in the C3X repo.
+A season can leave sheets out of its `1200`: the release build takes those from Summer. The
+Fall and Spring districts are all Summer's, for example, while Winter has its own snowy
+terrain, cities and most of its districts.
 
-## Winter cities and districts
+## Making a release
 
-Snow-covered Winter day/night art for the C3X city and district sheets, every hour, is in
-`Art-dev/VanillaTerrain/Winter` (the cities, next to the Winter terrain) and
-`Art-dev/Districts/Winter`. To install it after a C3X upgrade, or to regenerate it, see
-[tools/winter-art/README.md](tools/winter-art/README.md).
+```bash
+cd DayNight
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt    # once
+bash generate.sh
+```
+
+This writes `dist/DayNight`, `dist/Districts` and a zip of both for players. They copy the two
+folders into their C3X folder's `Art/`. [`DayNight/README.md`](DayNight/README.md) has the
+details, including how to rebuild just one season or hour while tuning.

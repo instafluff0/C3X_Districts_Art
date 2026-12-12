@@ -1,0 +1,8 @@
+# What DayNight/generate.sh builds: rebuild it with `bash DayNight/generate.sh`
+dist/
+# Python environment and caches
+DayNight/.venv/
+__pycache__/
+# Scratch previews
+DayNight/build/
+.DS_Store

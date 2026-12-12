@@ -1,0 +1,100 @@
+# Day/night and seasonal art: scripts
+
+`generate.sh` builds what players install: all 24 hours of Summer, Fall, Winter and Spring, for
+the terrain and city sheets and for the districts. It reads the noon art in [`../Art`](../Art)
+and writes everything to `../dist`, which git ignores. `../Art` is never written to.
+
+## Setup (once)
+
+```bash
+cd DayNight
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+```
+
+`generate.sh` uses `.venv` when it exists. The versions in `requirements.txt` are pinned so a
+release can be rebuilt byte for byte; the art was made with Python 3.9.6.
+
+## Making a release
+
+```bash
+cd DayNight
+bash generate.sh
+git tag release-2026-12-12          # the commit this release was built from
+```
+
+A full build takes several minutes. It:
+
+1. Builds each season of `DayNight` and `Districts` in `dist/<kind>/<Season>/`:
+   - `1200` gets Summer's sheets, then the season's own sheets on top. A season only needs the
+     sheets it changes; the Fall and Spring districts are all Summer's.
+   - The light annotations come together the same way, outside `dist`.
+   - Then the other 23 hours are made from `1200`.
+   - Files directly in `Art/Districts` (the district buttons and income icons) are copied as
+     they are. The artists' templates (`_template.PCX`, `HolySite_template.PCX`,
+     `_template_natural_wonders.pcx`) are left out, since the game doesn't load them.
+2. Normalizes the hours of the snowy Winter cities and districts, as [`winter-art`](winter-art/README.md)
+   always has.
+3. Runs `check_release.py`. C3X falls back to the base game art if any file for the current
+   season and hour fails to load, so the check makes sure every hour has every file C3X's loader
+   reads, plus every district sheet.
+4. Writes `dist/C3X-DayNight-Seasons-<version>.zip`. It holds `DayNight/`, `Districts/` and a
+   `README.txt` for players ([`release_readme.txt`](release_readme.txt)). Players copy the two
+   folders into their C3X folder's `Art/`.
+
+`<version>` is the latest `release-*` tag (or the commit), plus `-dirty` if there were
+uncommitted changes. Since `dist` isn't in git, any tagged release can be rebuilt by checking out
+its tag and running `generate.sh` again.
+
+## While tuning
+
+```bash
+SEASONS=Winter ONLY_HOUR=0300 bash generate.sh      # one season, one hour: about 15 seconds
+SEASONS="Fall Spring" bash generate.sh               # some seasons, every hour
+```
+
+Partial builds update just those folders in `dist` and aren't checked or zipped. All the look
+settings (warmth, darkness, light styles and so on) are at the top of `generate.sh`.
+
+Other settings: `NOON_ANCHOR=no` (see below), `ZIP=no`, `PY`, `SOURCE_DIR`, `OUT_DIR`.
+
+## Changes from C3X's copy
+
+These scripts were copied from C3X's `DayNight/` folder at C3X commit `52aaac6`. C3X still has
+its own copy, without these changes.
+
+- **Builds into `dist`, not in place.** C3X's `generate.sh` writes the hours next to the sources
+  in `../Art`. This one copies the sources into `dist` first, fills each season from Summer
+  there, leaves the annotations out, and then checks and zips the result.
+- **Quantiser fix in `civ3_city_lights.py`.** Night hours quantise only opaque pixels, into
+  indices 0–253, so no opaque pixel lands on the reserved index 254. C3X's copy puts about 20
+  per file there, and today's stock Summer, Fall and Spring night files show it. More in
+  [the winter-art notes](winter-art/README.md#how-the-hours-are-made). The fix needs numpy.
+- **Noon is the brightest hour** (`NOON_ANCHOR="yes"`, `civ3_day_night.py --noon-anchor`). The
+  tint model's own noon is about 11% brighter and a little warmer than the untouched `1200`
+  sheets, so C3X's 1000, 1100, 1300 and 1400 come out brighter than 1200 (1100 by about 4%).
+  The anchor divides each hour's brightness and colour multipliers by their noon values. It
+  works fully at noon and fades out with daylight², so 1100 and 1300 now sit just under 1200
+  (about 99.5%), 0800–0900 and 1500–1600 are 3–6% darker than before, and the night hours
+  (1800–0600) don't change. `1200` is never touched. `NOON_ANCHOR=no bash generate.sh` gives C3X's look.
+- **macOS.** `generate.sh` runs on macOS's bash 3.2. C3X's copy uses `${var,,}`, which needs
+  bash 4.
+
+## Files
+
+| File | What |
+|---|---|
+| `generate.sh` | Builds, checks and zips the release; all the look settings live here |
+| `check_release.py` | The completeness check (standard library only) |
+| `release_readme.txt` | The install note that goes in the zip |
+| `civ3_day_night.py` | Re-tints each sheet's palette for every hour |
+| `civ3_city_lights.py` | Adds the night glows, from the key colours in `*_lights.pcx` |
+| `civ3_postprocess_pixels.py` | Removes `#00FF00` pixels from the output |
+| `protected_pixels.py` | EntertainmentComplex pixels that keep their colours at night |
+| `winter-art/` | Makes the snowy Winter cities and districts ([README](winter-art/README.md)) |
+| `civ3_day_night_orig.py` | An older version (v4.3) of `civ3_day_night.py` |
+| `flc_night_darkener.py`, `flc_zoom_out.py` | Darken an FLC animation like `civ3_day_night.py` does; shrink an FLC inside its canvas |
+| `pcx_sheet_to_civ3_flc_flicker.py`, `test_light_flc.sh` | Make flickering FLC light overlays from a `*_lights.pcx` sheet |
+| `mp4_to_civ3_pcx.py` | Build a Civ3-style sheet from an MP4 |
+| `copy_rotate_civ3_pcx_rows.py` | Copy a sheet's first animation row into the other 3 directions |
+| `rgb_to_civ3_indexed_pcx.py`, `swap_green_magenta_indices.py` | Convert an RGB PCX to Civ3's indexed format; move green and magenta to 254 and 255 |
+| `find_least_used_colors.py`, `find_unused_palette_indexes.py` | Find palette slots to reuse |
