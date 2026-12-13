@@ -11,6 +11,8 @@ Highlights:
 - Noon-neutral zone keeps ~10:00–14:00 close to base 1200.
 - --noon-anchor tints relative to the model's noon, and caps every palette entry at its
   1200 brightness, so 1200 stays the brightest hour for every sheet.
+- --dawn-gold and --sunset-glow give the two ends of the day their own light: golden after
+  sunrise, rose before sunset (without them 07:00 and 17:00 are identical).
 - Stronger nighttime blue response using the existing --blue knob,
   with an additional night-only hue shift (blue up, red/green down).
 
@@ -374,6 +376,27 @@ def _gauss(x: float, mu: float, sigma: float) -> float:
     return exp(-0.5 * ((x - mu) / sigma) ** 2)
 
 
+def _skewed_gauss(x: float, mu: float, sigma_before: float, sigma_after: float) -> float:
+    """A bump with a different width on each side of its peak."""
+    return _gauss(x, mu, sigma_before if x < mu else sigma_after)
+
+
+# Coloured light at the two ends of the day. The warmth bump above is symmetric, so on its own
+# 07:00 looks exactly like 17:00. Each glow is a bump in hours, peaking `offset` hours from
+# sunrise / sunset, that lifts brightness a little (`bright`), takes back some of the grey
+# (`gray`) and night blue (`blue`), and blends every colour part-way (`filter`) toward a copy of
+# its own luma tinted `rgb`: a warming photo filter. --dawn-gold and --sunset-glow scale them.
+GOLDEN_DAWN = dict(offset=1.0, before=0.8, after=1.4,
+                   bright=0.15, gray=0.40, blue=0.85, filter=0.40, rgb=(1.00, 0.78, 0.45))
+SUNSET_GLOW = dict(offset=-1.0, before=1.2, after=0.7,
+                   bright=0.05, gray=0.25, blue=0.30, filter=0.35, rgb=(1.00, 0.55, 0.45))
+GLOW_MIN = 0.005  # weaker than this is treated as none, so night hours stay byte-identical
+# Blue-leaning colours (water, snow shade) mostly keep the plain twilight tint, so water doesn't
+# turn green and shadows stay cool against the lit surfaces. Coolness is ((g+b)/2 - r) / max;
+# the share kept is smoothstep(lo, hi) of it, times top.
+GLOW_COOL_PROTECT = (0.06, 0.25, 0.90)  # lo, hi, top
+
+
 def hour_adjustments(
     hour_value: float,
     *,
@@ -384,6 +407,8 @@ def hour_adjustments(
     sunrise_center: float,
     sunset_center: float,
     twilight_sigma: float,
+    dawn_gold: float = 0.0,
+    sunset_glow: float = 0.0,
 ) -> dict:
     """
     hour_value can be fractional (e.g., 19.5 for 19:30). Period is 24h.
@@ -420,6 +445,22 @@ def hour_adjustments(
     # Night-only blue push factor (extra hue shift at night)
     blue_push = max(0.0, blue_scale - 1.0) * night  # 0 at day, up to (blue-1) at night
 
+    # Golden dawn / rose sunset (see GOLDEN_DAWN); at most one is active at a time
+    def _glow(strength: float, cfg: dict, anchor: float) -> float:
+        if strength <= 0.0:
+            return 0.0
+        w = strength * _skewed_gauss(h, anchor + cfg["offset"], cfg["before"], cfg["after"])
+        return w if w >= GLOW_MIN else 0.0
+
+    glow_k, glow_rgb = 0.0, (1.0, 1.0, 1.0)
+    for w, cfg in ((_glow(dawn_gold, GOLDEN_DAWN, sunrise_center) if h < 12.0 else 0.0, GOLDEN_DAWN),
+                   (_glow(sunset_glow, SUNSET_GLOW, sunset_center) if h >= 12.0 else 0.0, SUNSET_GLOW)):
+        if w > 0.0:
+            brightness *= 1.0 + cfg["bright"] * w
+            gray_blend *= 1.0 - cfg["gray"] * w
+            blue_push *= 1.0 - cfg["blue"] * w
+            glow_k, glow_rgb = cfg["filter"] * w, cfg["rgb"]
+
     # Clamp gentle bounds
     r_mul = min(max(r_mul, 0.65), 1.45)
     g_mul = min(max(g_mul, 0.65), 1.40)
@@ -434,6 +475,8 @@ def hour_adjustments(
         daylight=daylight,
         night=night,
         blue_push=blue_push,
+        glow_k=glow_k,
+        glow_rgb=glow_rgb,
     )
 
 
@@ -511,6 +554,26 @@ def _apply_night_blue_push(
     return r, g, b
 
 
+def _apply_glow_filter(
+    rgb: Tuple[float, float, float],
+    k: float,
+    tint: Tuple[float, float, float],
+) -> Tuple[float, float, float]:
+    """Blend a colour by k toward a copy of its own luma tinted `tint` (a photo filter)."""
+    r, g, b = rgb
+    tr, tg, tb = tint
+    y = (0.2126 * r + 0.7152 * g + 0.0722 * b) / (0.2126 * tr + 0.7152 * tg + 0.0722 * tb)
+    return ((1 - k) * r + k * y * tr, (1 - k) * g + k * y * tg, (1 - k) * b + k * y * tb)
+
+
+def _cool_protection(rgb: Tuple[int, int, int]) -> float:
+    """How much of the plain (glow-free) tint a source colour keeps: see GLOW_COOL_PROTECT."""
+    r, g, b = rgb
+    lo, hi, top = GLOW_COOL_PROTECT
+    cool = ((g + b) / 2.0 - r) / max(1.0, float(max(r, g, b)))
+    return top * _smoothstep01((cool - lo) / (hi - lo))
+
+
 def tint_rgb(
     rgb: Tuple[int, int, int],
     params: dict,
@@ -532,6 +595,8 @@ def tint_rgb(
     # Global saturation, then extra night-only blue hue push, then contrast
     r_f, g_f, b_f = _apply_saturation((r_f, g_f, b_f), sat_boost)
     r_f, g_f, b_f = _apply_night_blue_push((r_f, g_f, b_f), params.get("blue_push", 0.0))
+    if params.get("glow_k", 0.0) > 0.0:
+        r_f, g_f, b_f = _apply_glow_filter((r_f, g_f, b_f), params["glow_k"], params["glow_rgb"])
     r_f, g_f, b_f = _apply_contrast((r_f, g_f, b_f), contrast)
 
     return (clamp_byte(r_f), clamp_byte(g_f), clamp_byte(b_f))
@@ -715,6 +780,8 @@ def adjust_palette_for_time(
     noon_window_end: float,
     noon_window_soft: float,
     noon_anchor: bool = False,
+    dawn_gold: float = 0.0,
+    sunset_glow: float = 0.0,
 ) -> List[int]:
     look = dict(
         warmth_scale=warmth_scale,
@@ -728,6 +795,14 @@ def adjust_palette_for_time(
     params = hour_adjustments(hour_value, **look)
     if noon_anchor:
         params = anchor_to_noon(params, hour_adjustments(12.0, **look))
+    # The same hour with the dawn / sunset glow; blended per colour with the plain tint below
+    glow = None
+    if dawn_gold > 0.0 or sunset_glow > 0.0:
+        glow = hour_adjustments(hour_value, **look, dawn_gold=dawn_gold, sunset_glow=sunset_glow)
+        if glow["glow_k"] == 0.0:
+            glow = None
+        elif noon_anchor:
+            glow = anchor_to_noon(glow, hour_adjustments(12.0, **look))
     reserved_color_set = set(reserved_colors)
     reserved_index_set = set(int(i) for i in reserved_indices)
 
@@ -754,6 +829,13 @@ def adjust_palette_for_time(
             continue
 
         nr, ng, nb = tint_rgb((r, g, b), params, sat_boost=sat_eff, contrast=contrast_eff)
+
+        if glow is not None:
+            gr, gg, gb = tint_rgb((r, g, b), glow, sat_boost=sat_eff, contrast=contrast_eff)
+            keep = _cool_protection((r, g, b))
+            nr = int(round(gr * (1.0 - keep) + nr * keep))
+            ng = int(round(gg * (1.0 - keep) + ng * keep))
+            nb = int(round(gb * (1.0 - keep) + nb * keep))
 
         if noon_w > 0.0:
             nr = int(round((1.0 - noon_w) * nr + noon_w * r))
@@ -819,6 +901,8 @@ def process_time_label(
     noon_window_end: float,
     noon_window_soft: float,
     noon_anchor: bool = False,
+    dawn_gold: float = 0.0,
+    sunset_glow: float = 0.0,
 ) -> None:
     noon_dir = base_dir / noon_label
     out_dir = base_dir / label
@@ -868,6 +952,8 @@ def process_time_label(
                 noon_window_end=noon_window_end,
                 noon_window_soft=noon_window_soft,
                 noon_anchor=noon_anchor,
+                dawn_gold=dawn_gold,
+                sunset_glow=sunset_glow,
             )
 
             set_palette(im, new_pal)
@@ -926,6 +1012,12 @@ def main():
     p.add_argument("--noon-anchor", action="store_true",
                    help="Tint each hour relative to the model's own noon and cap every colour at its 1200 "
                         "brightness, so no hour is brighter than the 1200 source (off = C3X's look).")
+    p.add_argument("--dawn-gold", type=float, default=0.0,
+                   help="Strength of the golden light after sunrise, peaking an hour after --sunrise-center "
+                        "(0 = off, so dawn mirrors dusk as in C3X; 1 = this repo's look).")
+    p.add_argument("--sunset-glow", type=float, default=0.0,
+                   help="Strength of the rose light before sunset, peaking an hour before --sunset-center "
+                        "(0 = off, C3X's look; 1 = this repo's look).")
 
     # Index remap control
     g = p.add_mutually_exclusive_group()
@@ -968,6 +1060,7 @@ def main():
     print(f"Time step: {args.step_minutes} minutes")
     print(f"Green pixels→magenta + remove #00FF00 from palette: {'ON' if do_index_remap else 'OFF'}")
     print(f"Noon anchor: {'ON' if args.noon_anchor else 'OFF'}")
+    print(f"Dawn gold: {args.dawn_gold:g}   Sunset glow: {args.sunset_glow:g}")
     print(f"Generating labels: {', '.join(labels)}")
 
     for lbl in labels:
@@ -990,6 +1083,8 @@ def main():
             noon_window_end=args.noon_window_end,
             noon_window_soft=args.noon_window_soft,
             noon_anchor=args.noon_anchor,
+            dawn_gold=args.dawn_gold,
+            sunset_glow=args.sunset_glow,
         )
 
     print("Done.")

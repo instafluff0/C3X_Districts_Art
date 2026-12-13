@@ -98,6 +98,10 @@ district hour files byte for byte, and so did `generate.sh` plus the normalizers
 hour is brighter than 1200. Only their palettes changed; every pixel index is the same. `1200`
 and the night hours are unchanged, and a rebuilt 0300 still matches byte for byte.
 
+**Golden dawn and rose sunset, 2026-12-13.** `generate.sh` also passes `--dawn-gold 1
+--sunset-glow 1` now (see [`..`](../README.md#changes-from-c3xs-copy)). `stage_run.sh` and
+`dryrun.sh` leave both off unless `DAWN_GOLD` and `SUNSET_GLOW` are set, as with `NOON_ANCHOR`.
+
 **Previews.** Each script's usage is at its top.
 
 | Script | Arguments | Shows |
@@ -202,7 +206,8 @@ night files show it.
 
 **Pipeline check.** `dryrun.sh` runs one hour the same way. Fed the stock art and
 annotations, the pipeline reproduces the shipped Winter day hours index for index. The shipped
-hours were made without the noon anchor, so run this check with `NOON_ANCHOR=no`. Night hours
+hours were made without the noon anchor or the dawn and sunset glows, so run this check with
+`NOON_ANCHOR=no` and without `DAWN_GOLD` or `SUNSET_GLOW`. Night hours
 differ only by quantiser noise and that bug.
 
 **Notes**

@@ -13,6 +13,7 @@
 # Settings it takes from the environment:
 #   SEASONS      seasons to build (default all four)        ONLY_HOUR    one hour, e.g. 0300
 #   NOON_ANCHOR  yes (default) or no, see below             ZIP          no = skip the zip
+#   DAWN_GOLD    golden light after sunrise (default 1.0)   SUNSET_GLOW  rose light before sunset (1.0)
 #   PY           Python to use (default .venv/bin/python here if it exists, else python3)
 #   SOURCE_DIR   default ../Art                             OUT_DIR      default ../dist
 
@@ -54,6 +55,8 @@ TWILIGHT_WIDTH=2.6    # Sigma for sunrise/sunset warmth spread (higher = broader
 NOON_BLEND=0.5        # 0..1 strength to blend toward base palette near 12:00 (0=off)
 NOON_SIGMA=1.0        # Gaussian width (hours) around 12:00 (larger = broader)
 NOON_ANCHOR="${NOON_ANCHOR:-yes}"  # 'yes' = tint relative to noon, so no hour is brighter than 1200; 'no' = C3X's look
+DAWN_GOLD="${DAWN_GOLD:-1.0}"      # golden light peaking an hour after SUNRISE_CENTER (0 = off: dawn mirrors dusk, as in C3X)
+SUNSET_GLOW="${SUNSET_GLOW:-1.0}"  # rose light peaking an hour before SUNSET_CENTER (0 = off, as in C3X)
 
 # Examples
 #   --warmth 1.05 --blue 1.25 --darkness 1.15 --desat 0.9  --sat 1.02 --contrast 1.04   # Moody, cooler nights
@@ -181,6 +184,8 @@ process_art_set() {
     --twilight-width "$TWILIGHT_WIDTH"
     --noon-blend "$NOON_BLEND"
     --noon-sigma "$NOON_SIGMA"
+    --dawn-gold "$DAWN_GOLD"
+    --sunset-glow "$SUNSET_GLOW"
     "${LK_ARGS[@]}"
   )
   if [[ "$NOON_ANCHOR" == "yes" ]]; then

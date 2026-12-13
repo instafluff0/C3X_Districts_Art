@@ -55,7 +55,8 @@ SEASONS="Fall Spring" bash generate.sh               # some seasons, every hour
 Partial builds update just those folders in `dist` and aren't checked or zipped. All the look
 settings (warmth, darkness, light styles and so on) are at the top of `generate.sh`.
 
-Other settings: `NOON_ANCHOR=no` (see below), `ZIP=no`, `PY`, `SOURCE_DIR`, `OUT_DIR`.
+Other settings: `NOON_ANCHOR=no`, `DAWN_GOLD=0`, `SUNSET_GLOW=0` (see below), `ZIP=no`, `PY`,
+`SOURCE_DIR`, `OUT_DIR`.
 
 ## Changes from C3X's copy
 
@@ -79,6 +80,18 @@ its own copy, without these changes.
   colour at 1200: contrast and saturation alone would lift snow and white walls about 1% over
   noon at 1000–1400. So for every sheet, every pixel at every hour is at most as bright as at
   1200. `1200` is never touched. `NOON_ANCHOR=no bash generate.sh` gives C3X's look.
+- **Golden dawn, rose sunset** (`DAWN_GOLD=1.0`, `SUNSET_GLOW=1.0`; `civ3_day_night.py
+  --dawn-gold 1 --sunset-glow 1`). C3X's model is symmetric around noon, so 0700 is the same
+  file as 1700 and dawn simply looks like dusk. Two bumps now give the ends of the day their own
+  light. The golden dawn peaks an hour after sunrise (0700): strong at 0700–0800, a hint at
+  0600, gone by 1000. The rose sunset peaks an hour before sunset (1700): it builds from 1500,
+  and has faded by 1900, so the purple twilight is kept. Each lifts brightness a little, takes
+  back some of the grey and night blue, and blends colours part-way toward a gold or rose copy
+  of their own brightness, like a warming photo filter. Blue-leaning colours (water, the blue
+  shade on snow) mostly keep the plain tint, so water doesn't turn green and shadows stay cool.
+  The settings are `GOLDEN_DAWN`, `SUNSET_GLOW` and `GLOW_COOL_PROTECT` in
+  `civ3_day_night.py`. Night hours (2000–0400) and `1200` don't change, and the noon cap still
+  holds. `DAWN_GOLD=0 SUNSET_GLOW=0` turns both off.
 - **macOS.** `generate.sh` runs on macOS's bash 3.2. C3X's copy uses `${var,,}`, which needs
   bash 4.
 
