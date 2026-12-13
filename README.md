@@ -9,7 +9,7 @@ game's art from it. `Art/` and `DayNight/` are laid out like the same folders in
 | `Art/Districts/<Season>/` | The same for the district sheets, plus the district buttons and icons |
 | `Art-dev/` | Working files: PNG canvases and layers, the Winter Terrain mod it started from, animations |
 | [`DayNight/`](DayNight/README.md) | Builds every hour of every season into `dist/` and zips the release |
-| [`DayNight/winter-art/`](DayNight/winter-art/README.md) | Snow for the Winter cities and districts |
+| [`DayNight/winter-art/`](DayNight/winter-art/README.md) | Snow for the Winter cities, districts and terrain buildings |
 | `dist/` | What `DayNight/generate.sh` builds. Git ignores it. |
 
 A season can leave sheets out of its `1200`: the release build takes those from Summer. The

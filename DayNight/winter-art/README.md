@@ -1,11 +1,11 @@
 # Winter cities and districts
 
-Snow-covered versions of C3X's Winter day/night art for the city sheets and the district
-sheets. Every file is a strict Civ3 PCX.
+Snow-covered versions of C3X's Winter day/night art for the city sheets, the district sheets
+and the terrain buildings (forts, camps, the mine, barricades). Every file is a strict Civ3 PCX.
 
 | Path (from the repo root) | What | Files |
 |---|---|---|
-| `Art/DayNight/Winter/` | The 10 city sheets (`rAMER rASIAN rEURO rMIDEAST rROMAN`, `AMERWALL … ROMANWALL`) in `1200`, and their 10 `Annotations`. `1200` also holds the Winter terrain. | 20 |
+| `Art/DayNight/Winter/` | The 10 city sheets (`rAMER rASIAN rEURO rMIDEAST rROMAN`, `AMERWALL … ROMANWALL`) and `TerrainBuildings.PCX` in `1200`, and the cities' 10 `Annotations`. `1200` also holds the Winter terrain. | 21 |
 | `Art/Districts/Winter/` | 49 district sheets in `1200`, and 48 `Annotations` | 97 |
 | `DayNight/winter-art/` | This folder: the generator, validators and normalizers | |
 | `DayNight/` | The day/night scripts, shared with the other seasons | |
@@ -74,10 +74,22 @@ cp work/districts/1200/* $S/1200/; cp work/districts/Annotations/* $S/Annotation
 ./stage_run.sh $S && $PY dnormalize.py $S && $PY dvalidate.py $S
 ```
 
+**Terrain buildings**
+
+```bash
+$PY terrain.py work/terrain                            # + work/terrain/_preview/TerrainBuildings.png
+```
+
+This needs neither `C3X_STOCK_ART` nor a staging run. It reads Summer's
+`TerrainBuildings.PCX`, which is the untouched Conquests original, and checks both
+transparency masks itself. Its night lights come from Summer's `TerrainBuildings_lights.PCX`,
+which still fits because no sprite moves.
+
 **Publishing the result**
 
 - **Base set.** Copy the staged files in `1200` and `Annotations` over the ones in
-  `Art/DayNight/Winter` (cities) or `Art/Districts/Winter`. Copy files, not whole folders:
+  `Art/DayNight/Winter` (cities) or `Art/Districts/Winter`, and `work/terrain/TerrainBuildings.PCX`
+  into `Art/DayNight/Winter/1200`. Copy files, not whole folders:
   `Art/DayNight/Winter/1200` also holds the terrain. The hour folders aren't needed:
   `SEASONS=Winter bash ../generate.sh` makes the same ones in `dist/`. The scenario-only
   sheets belong in the scenario repo, not here.
@@ -182,6 +194,22 @@ surrounding snow: lit areas are about `#E8F0FB` and shade is bluish.
 - **Left alone.** `NaturalWonders` (it has its own winter art), `WindFarm` (an empty sheet) and
   the template files.
 
+### Terrain buildings (`terrain.py`)
+
+`TerrainBuildings.PCX` holds 4×4 cells of 128×64. From left to right the columns are the
+fortress, the camp (colony), odd cells and the barricade; the fortress, camp and barricade
+have one row per era. The odd cells are the barbarian camp, the mine, an empty cell and a
+barbed-wire ring that C3X doesn't use. Each cell is snowed
+on its own with the city model and its era's settings, so any cell can have its own settings
+(`terrain.CELLS`). The sheet gets one palette.
+
+- **Moats.** The castle and star-fort moats are recoloured to Winter water, as the canals are.
+- **The modern bunker.** Its green dome isn't grass: snow settles on its lit top and the sides
+  keep their colour.
+- **Barbed wire.** Thin or light-grey pixels in the wire cells get only frost, and are darkened
+  so they still read on snow. The green tank traps keep their paint.
+- **The modern camp's crane** stays yellow, with a dusting (`keep_yellow`).
+
 ## How the hours are made
 
 `stage_run.sh <season dir>` repeats [`../generate.sh`](../README.md) →
@@ -230,5 +258,6 @@ differ only by quantiser noise and that bug.
 | `civ3pcx.py` | Palette building, quantisation, the PCX writer and basic checks |
 | `build.py`, `annot.py`, `strict_validate.py`, `normalize_hours.py` | Cities |
 | `districts.py`, `dannot.py`, `dvalidate.py`, `dnormalize.py` | Districts (per-sheet settings live in `districts.CONF`) |
+| `terrain.py` | Terrain buildings (per-cell settings live in `terrain.CELLS`) |
 | `stage_run.sh`, `dryrun.sh` | Run the day/night scripts in `..` on one season |
 | `preview.py`, `sheets.py`, `cycle_sheet.py`, `zoom.py`, `dpreview.py`, `dmosaic.py`, `dcycle.py` | Previews |
