@@ -5,6 +5,19 @@
 set -uo pipefail
 source "$(dirname "$0")/env.sh"
 mkdir -p "$GIF_WORK/frames" "$GIF_WORK/clones"
+
+# Frames only fit together if they come from the same save and keys: refuse to mix.
+SOURCE="save $GIF_SAVE $(shasum -a 256 "$CIV3_GAME/Conquests/Saves/$GIF_SAVE" | cut -d' ' -f1), keys $GIF_KEYS, play $GIF_PLAY"
+STAMP="$GIF_WORK/frames/source.txt"
+if [ ! -f "$STAMP" ]; then
+  echo "$SOURCE" > "$STAMP"
+elif [ "$(cat "$STAMP")" != "$SOURCE" ]; then
+  echo "The frames in $GIF_WORK/frames came from another save or other settings:" >&2
+  echo "  $(cat "$STAMP")" >&2
+  echo "Delete that folder to take new ones." >&2
+  exit 1
+fi
+
 for ((w = 0; w < GIF_WORKERS; w++)); do
   # An APFS clone: a few seconds, and no disk space until a file changes.
   [ -e "$GIF_WORK/clones/w$w" ] || /bin/cp -cR "$CIV3_GAME" "$GIF_WORK/clones/w$w" || exit 1
