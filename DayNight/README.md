@@ -107,6 +107,7 @@ its own copy, without these changes.
 | `civ3_postprocess_pixels.py` | Removes `#00FF00` pixels from the output |
 | `protected_pixels.py` | EntertainmentComplex pixels that keep their colours at night |
 | `winter-art/` | Makes the snowy Winter cities and districts ([README](winter-art/README.md)) |
+| `cycle-gif/` | Makes a gif of one spot through every hour and season, from game screenshots ([README](cycle-gif/README.md)) |
 | `civ3_day_night_orig.py` | An older version (v4.3) of `civ3_day_night.py` |
 | `flc_night_darkener.py`, `flc_zoom_out.py` | Darken an FLC animation like `civ3_day_night.py` does; shrink an FLC inside its canvas |
 | `pcx_sheet_to_civ3_flc_flicker.py`, `test_light_flc.sh` | Make flickering FLC light overlays from a `*_lights.pcx` sheet |
