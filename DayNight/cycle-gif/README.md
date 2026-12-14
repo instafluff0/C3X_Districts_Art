@@ -95,7 +95,8 @@ the game, so all 96 take about 16 minutes.
 - **Crop:** 290,144 at 480×384, taking in Kyoto, its neighbourhoods and the colosseum.
   - At 360 tall the bottom edge cut off the volcano's glow, except in Winter, where snow fills
     the crater higher up.
-- **Gif:** quality 95 at 8 fps, 9.5 MB.
+- **Gif:** quality 95 at 5 fps, so each hour shows for 200 ms and the loop takes 19 s. 9.5 MB.
+  - At 8 fps the hours went by too fast. The frame rate doesn't change the file size.
 
 What was learned making it:
 
