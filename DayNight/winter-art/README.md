@@ -13,7 +13,9 @@ and the terrain buildings (forts, camps, the mine, barricades). Every file is a 
 - **The other 23 hours aren't in git.** [`../generate.sh`](../README.md) builds them into
   `dist/`, from `1200` and `Annotations`, and runs this folder's normalizers on them.
 - **`NaturalWonders.pcx`.** The copy in `Art/Districts/Winter/1200/` is separate, earlier
-  work. It isn't part of this set, and the tools leave it alone.
+  work. It isn't part of this set, and the tools leave it alone, except `nw_pines.py`, which
+  matched Moraine Lake's pines to the terrain's pine forests (see
+  [Natural wonder pines](#natural-wonder-pines-nw_pinespy)).
 - **Instafluff_Scenario.** The scenario repo carries its own installed copies, committed there
   as `d9d1f37`. They are the same files plus 4 scenario-only districts: `SolarFarm`,
   `TechnologyPark`, `WondersCustom` and `WondersCustomTall`. The scenario keeps its city
@@ -84,6 +86,17 @@ This needs neither `C3X_STOCK_ART` nor a staging run. It reads Summer's
 `TerrainBuildings.PCX`, which is the untouched Conquests original, and checks both
 transparency masks itself. Its night lights come from Summer's `TerrainBuildings_lights.PCX`,
 which still fits because no sprite moves.
+
+**Natural wonder pines**
+
+```bash
+git -C ../.. show 888014f:Art/Districts/Winter/1200/NaturalWonders.pcx > work/NaturalWonders_orig.pcx
+$PY nw_pines.py work/NaturalWonders_orig.pcx work/nw   # Moraine Lake; name wonders to do others
+```
+
+Run it once, on the sheet from before the fix: on its own output it nudges about 1,700 more
+pixels, because colours snap to the palette. The scenario's copy of the sheet differs slightly,
+so it gets its own run, on the scenario's sheet from before the fix.
 
 **Publishing the result**
 
@@ -191,8 +204,8 @@ surrounding snow: lit areas are about `#E8F0FB` and shade is bluish.
   - The WonderDistrict crane is excluded (`nosnow_boxes`).
   - The Wonders sheets don't treat sand as ground, so the pyramids and Colosseum keep their
     stone.
-- **Left alone.** `NaturalWonders` (it has its own winter art), `WindFarm` (an empty sheet) and
-  the template files.
+- **Left alone.** `NaturalWonders` (it has its own winter art; only Moraine Lake's pines were
+  matched, by `nw_pines.py`), `WindFarm` (an empty sheet) and the template files.
 
 ### Terrain buildings (`terrain.py`)
 
@@ -209,6 +222,21 @@ on its own with the city model and its era's settings, so any cell can have its 
 - **Barbed wire.** Thin or light-grey pixels in the wire cells get only frost, and are darkened
   so they still read on snow. The green tank traps keep their paint.
 - **The modern camp's crane** stays yellow, with a dusting (`keep_yellow`).
+
+### Natural wonder pines (`nw_pines.py`)
+
+The Winter natural wonders were painted apart from the Winter terrain, and Moraine Lake shaded
+the snow on its pines a bluer, more violet grey than the terrain's pine forests. At noon that
+only reads as cold shade. But the golden dawn keeps blue-leaning colours blue, so at 0700 those
+pines stayed indigo while the forests around them turned warm. On the sheet, 10.7% of the tile stayed
+blue at 0700, against 5.5% of the terrain's pines.
+
+`nw_pines.py` pulls each cool pixel toward the terrain pines' mean colour at the same brightness,
+by as much as it is more than 10 away (RGB distance), and keeps its luma. Lake water and warm rock
+are left alone, and so are the other wonders: new colours snap to the sheet's existing palette.
+Afterwards 5.4% of the tile stays blue at 0700. Run on 2026-12-13, for Moraine Lake only.
+Zhangjiajie (24%), Yellowstone, Angel Falls and Yosemite have bluer pines too, and take the
+same command with their names.
 
 ## How the hours are made
 
@@ -259,5 +287,6 @@ differ only by quantiser noise and that bug.
 | `build.py`, `annot.py`, `strict_validate.py`, `normalize_hours.py` | Cities |
 | `districts.py`, `dannot.py`, `dvalidate.py`, `dnormalize.py` | Districts (per-sheet settings live in `districts.CONF`) |
 | `terrain.py` | Terrain buildings (per-cell settings live in `terrain.CELLS`) |
+| `nw_pines.py` | Natural wonder pines, matched to the terrain's pine forests |
 | `stage_run.sh`, `dryrun.sh` | Run the day/night scripts in `..` on one season |
 | `preview.py`, `sheets.py`, `cycle_sheet.py`, `zoom.py`, `dpreview.py`, `dmosaic.py`, `dcycle.py` | Previews |
