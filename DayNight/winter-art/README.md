@@ -10,12 +10,15 @@ and the terrain buildings (forts, camps, the mine, barricades). Every file is a 
 | `DayNight/winter-art/` | This folder: the generator, validators and normalizers | |
 | `DayNight/` | The day/night scripts, shared with the other seasons | |
 
+- **Winter terrain.** The land sheets in `Art/DayNight/Winter/1200` are as painted, except
+  plains and desert: `land_texture.py` made the plains a step more beige and laid faint stones
+  on the desert (see [Plains and desert](#plains-and-desert-land_texturepy)).
 - **The other 23 hours aren't in git.** [`../generate.sh`](../README.md) builds them into
   `dist/`, from `1200` and `Annotations`, and runs this folder's normalizers on them.
-- **`NaturalWonders.pcx`.** The copy in `Art/Districts/Winter/1200/` is separate, earlier
-  work. It isn't part of this set, and the tools leave it alone, except `nw_pines.py`, which
-  matched Moraine Lake's pines to the terrain's pine forests (see
-  [Natural wonder pines](#natural-wonder-pines-nw_pinespy)).
+- **`NaturalWonders.pcx`.** The copy in `Art/Districts/Winter/1200/` has its own winter art,
+  apart from this set, and the tools leave it alone except `nw_pines.py`, which matches some
+  wonders' snowy trees to the terrain's (see [Natural wonders](#natural-wonders-nw_pinespy)).
+  Since 2026-12-15 it is the same file as Instafluff_Scenario's.
 - **Instafluff_Scenario.** The scenario repo carries its own installed copies, committed there
   as `d9d1f37`. They are the same files plus 4 scenario-only districts: `SolarFarm`,
   `TechnologyPark`, `WondersCustom` and `WondersCustomTall`. The scenario keeps its city
@@ -87,16 +90,32 @@ This needs neither `C3X_STOCK_ART` nor a staging run. It reads Summer's
 transparency masks itself. Its night lights come from Summer's `TerrainBuildings_lights.PCX`,
 which still fits because no sprite moves.
 
-**Natural wonder pines**
+**Natural wonders**
 
 ```bash
-git -C ../.. show 888014f:Art/Districts/Winter/1200/NaturalWonders.pcx > work/NaturalWonders_orig.pcx
-$PY nw_pines.py work/NaturalWonders_orig.pcx work/nw   # Moraine Lake; name wonders to do others
+git -C path/to/Instafluff_Scenario show 41ee1eb:Art/Districts/Winter/1200/NaturalWonders.pcx > work/NaturalWonders_orig.pcx
+$PY nw_pines.py work/NaturalWonders_orig.pcx work/nw "Moraine Lake" "Tropical Rainforest" \
+    Zhangjiajie Yellowstone "Angel Falls" Yosemite
 ```
 
-Run it once, on the sheet from before the fix: on its own output it nudges about 1,700 more
-pixels, because colours snap to the palette. The scenario's copy of the sheet differs slightly,
-so it gets its own run, on the scenario's sheet from before the fix.
+This rebuilds the committed sheet byte for byte, here and in the scenario. Run it once, on the
+sheet from before the fixes: on its own output it nudges more pixels, because colours snap to
+the palette. The sheet starts from the scenario's copy because the copy this repo had before
+2026-12-15 drew purple in game (see [Natural wonders](#natural-wonders-nw_pinespy)).
+
+**Plains and desert**
+
+```bash
+mkdir -p work/painted
+for n in xpgc xdgc xdpc xdgp lxpgc lxdgc lxdpc lxdgp "irrigation PLAINS" "irrigation DESETT"; do
+  git -C ../.. show "888014f:Art/DayNight/Winter/1200/$n.pcx" > "work/painted/$n.pcx"
+done
+$PY land_texture.py work/painted work/land
+```
+
+This rebuilds the 10 committed sheets byte for byte from the sheets as painted. Copy them into
+`Art/DayNight/Winter/1200`. Run it on the painted sheets only: on its own output it would
+strengthen the plains again and lay a second set of stones.
 
 **Publishing the result**
 
@@ -204,7 +223,7 @@ surrounding snow: lit areas are about `#E8F0FB` and shade is bluish.
   - The WonderDistrict crane is excluded (`nosnow_boxes`).
   - The Wonders sheets don't treat sand as ground, so the pyramids and Colosseum keep their
     stone.
-- **Left alone.** `NaturalWonders` (it has its own winter art; only Moraine Lake's pines were
+- **Left alone.** `NaturalWonders` (it has its own winter art; only some wonders' trees are
   matched, by `nw_pines.py`), `WindFarm` (an empty sheet) and the template files.
 
 ### Terrain buildings (`terrain.py`)
@@ -223,20 +242,79 @@ on its own with the city model and its era's settings, so any cell can have its 
   so they still read on snow. The green tank traps keep their paint.
 - **The modern camp's crane** stays yellow, with a dusting (`keep_yellow`).
 
-### Natural wonder pines (`nw_pines.py`)
+### Plains and desert (`land_texture.py`)
 
-The Winter natural wonders were painted apart from the Winter terrain, and Moraine Lake shaded
-the snow on its pines a bluer, more violet grey than the terrain's pine forests. At noon that
-only reads as cold shade. But the golden dawn keeps blue-leaning colours blue, so at 0700 those
-pines stayed indigo while the forests around them turned warm. On the sheet, 10.7% of the tile stayed
-blue at 0700, against 5.5% of the terrain's pines.
+The Winter land is one bright snowfield, with grassland a faint blue and plains a faint
+pinkish beige. The desert was the brightest and flattest of all (92% of a desert tile above L 97,
+the same white as tundra), so it glared, and the plains were hard to pick out. Stronger colour
+for each land type was tried and turned down: it made the snowfield look odd. This changes only
+plains and desert, and keeps their colours.
 
-`nw_pines.py` pulls each cool pixel toward the terrain pines' mean colour at the same brightness,
-by as much as it is more than 10 away (RGB distance), and keeps its luma. Lake water and warm rock
-are left alone, and so are the other wonders: new colours snap to the sheet's existing palette.
-Afterwards 5.4% of the tile stays blue at 0700. Run on 2026-12-13, for Moraine Lake only.
-Zhangjiajie (24%), Yellowstone, Angel Falls and Yosemite have bluer pines too, and take the
-same command with their names.
+- **Plains.** Each plains pixel's difference from the white snow is doubled in lightness, and
+  multiplied by 2.5 on the warm side of its colour. The blue flecks painted into the plains keep
+  their colour.
+- **Desert.** Its lightness drops by 1.5. Many small stones show faintly through the snow, each
+  blended 30% over it: warm grey-brown, reddish or slate, lit on top, some with a cap of snow,
+  each with a blue snow shadow. Grains of grit lie around them. Both gather in loose patches.
+  The positions are random but fixed, seeded by each sheet's name. Stones sit only where the
+  whole stone is inside the tile and on desert, so none is cut at a tile's edge, and a large
+  desert shows no grid or repeats.
+- **Irrigation.** The plains and desert irrigation fields get the same colour change, and no
+  stones.
+
+Land types come from Summer's sheet of the same name, as for every Winter land sheet. Means of
+the pure tiles, in Lab:
+
+| | Grassland | Plains | Desert | Plains to grassland / desert |
+|---|---|---|---|---|
+| As painted | 93.7, −0.5, −7.4 | 94.8, 1.2, −1.7 | 98.7, −0.1, −0.9 | 6.1 / 4.2 |
+| Now | unchanged | 90.8, 3.4, −1.3 | 96.8, −0.1, −0.7 | 7.8 / 7.0 |
+
+The share of a desert tile above L 97 fell from 92% to 68%. Made on 2026-12-15 and checked in
+game on Instafluff_Scenario at noon, 0700, 1700 and 2200. The stones stay faint in the golden
+dawn and the rose sunset, and almost vanish at night.
+
+### Natural wonders (`nw_pines.py`)
+
+The Winter natural wonders were painted apart from the Winter terrain, and some shaded the snow
+on their trees a bluer, more violet grey than the terrain's. At noon that only reads as cold
+shade. But the golden dawn keeps blue-leaning colours blue, so at 0700 those trees stayed indigo
+while the forests and jungle around them turned warm.
+
+`nw_pines.py` matches each named wonder to the terrain it stands among. The two whose C3X
+terrain is jungle go to the jungle (the first four rows of `grassland forests.pcx`), the others
+to the pine forests (its last two rows). Each cool pixel is pulled toward that terrain's mean
+colour at the same brightness, by as much as it is more than the wonder's tolerance away (RGB
+distance), and keeps its luma. Lake water, warm rock and purple index-38 pixels are left alone,
+and so are the other wonders: new colours snap to the sheet's existing palette.
+
+Share of each tile that stays blue at 0700 (blue above red by more than 12, lake water left
+out), against the terrain's own:
+
+| Wonder | Matched to | Tolerance | Before | After |
+|---|---|---|---|---|
+| Tropical Rainforest | Jungle (0.9%) | 0, all the way | 26.1% | 4.9% |
+| Zhangjiajie | Jungle (0.9%) | 4 | 23.9% | 5.4% |
+| Yellowstone | Pine forests (5.5%) | 10 | 10.9% | 6.0% |
+| Moraine Lake | Pine forests (5.5%) | 10 | 10.7% | 5.4% |
+| Angel Falls | Pine forests (5.5%) | 10 | 9.7% | 4.6% |
+| Yosemite | Pine forests (5.5%) | 10 | 7.4% | 4.0% |
+
+Moraine Lake was matched on 2026-12-13, the other five on 2026-12-15. The rest stay at or
+under 5.5% (the mountains, Wadi Rum and Delicate Arch at 0.6–2.5%), except Great Barrier Reef
+(15.5%) and Ha Long Bay (9.3%), which stand in water that is blue at dawn too. The jungle
+wonders were checked in game at noon and 0700, among real jungle, in a copy of an
+Instafluff_Scenario save with both moved onto jungle tiles. The rainforest can't get closer
+than 4.9%: the palette has no greyer colours to snap to.
+
+**Purple in the old copy.** Until 2026-12-15 this repo's copy of the sheet (and so the
+release) had purple (`#9B38D5`, index 38) where 8 wonders' cells should be transparent, mostly
+stripes along their edges (Lofoten Skerries, Moraine Lake, Wadi Rum, Kilimanjaro and 4 smaller),
+and a solid purple background behind the Tropical Rainforest. C3X draws index 38 like any other
+colour: in game, Moraine Lake had a purple bar down its right edge. Instafluff_Scenario's copy
+had the same art with those pixels transparent, so this repo now uses the scenario's copy. Its
+only index-38 pixels are 17 single edge pixels of Great Barrier Reef's floes and Mount Everest,
+part of the painting.
 
 ## How the hours are made
 
@@ -287,6 +365,7 @@ differ only by quantiser noise and that bug.
 | `build.py`, `annot.py`, `strict_validate.py`, `normalize_hours.py` | Cities |
 | `districts.py`, `dannot.py`, `dvalidate.py`, `dnormalize.py` | Districts (per-sheet settings live in `districts.CONF`) |
 | `terrain.py` | Terrain buildings (per-cell settings live in `terrain.CELLS`) |
-| `nw_pines.py` | Natural wonder pines, matched to the terrain's pine forests |
+| `land_texture.py` | Winter plains a step more beige, faint stones and grit on the desert |
+| `nw_pines.py` | Natural wonders' snowy trees, matched to the terrain's pine forests or jungle |
 | `stage_run.sh`, `dryrun.sh` | Run the day/night scripts in `..` on one season |
 | `preview.py`, `sheets.py`, `cycle_sheet.py`, `zoom.py`, `dpreview.py`, `dmosaic.py`, `dcycle.py` | Previews |

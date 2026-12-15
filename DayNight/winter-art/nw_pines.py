@@ -1,20 +1,22 @@
-"""Bring the natural wonders' snowy pines in line with the Winter terrain's pine forests.
+"""Bring the natural wonders' snowy trees in line with the Winter terrain's forests and jungle.
 
 usage: nw_pines.py <NaturalWonders.pcx> <out_dir> ["Moraine Lake" ...]     (default: Moraine Lake)
 
 The Winter NaturalWonders sheet was painted apart from the Winter terrain, and some wonders shade
-the snow on their pines a stronger blue than the terrain's pine forests (the last two rows of
-`grassland forests.pcx`). At noon that reads as cold shade. But the golden dawn keeps blue-leaning
-colours blue, so that water and snow shade don't turn green or lemon. At 0700 those pines stay
-blue while everything around them turns warm.
+the snow on their trees a stronger blue than the terrain's. At noon that reads as cold shade. But
+the golden dawn keeps blue-leaning colours blue, so that water and snow shade don't turn green or
+lemon. At 0700 those trees stay blue while everything around them turns warm.
 
-For each named wonder, this pulls cool pixels toward the terrain's pines, brightness by
-brightness. The target for a pixel at luma L is the terrain pines' mean colour at L, moved to luma
-L. A pixel more than 10 (RGB distance) from its target moves toward it until it is 10 away, which
-removes extra blue and the violet cast both. Pixels within that distance don't change, and every
-pixel keeps its luma, so the drawing stays. Lake water, warm rock and the purple stripe at some cells' right edges (never
-drawn in game) are left alone. The sheet keeps its palette: new colours snap to the nearest colour
-it already uses, so the other wonders are untouched.
+Each named wonder is matched to the terrain it stands among: the jungle wonders (JUNGLE, whose
+C3X terrain is jungle) to the jungle (the first four rows of `grassland forests.pcx`), the others
+to the pine forests (its last two rows). This pulls the wonder's cool pixels toward that terrain,
+brightness by brightness. The target for a pixel at luma L is the terrain's mean colour at L,
+moved to luma L. A pixel more than the wonder's tolerance (RGB distance; 10 unless TOLERANCE_FOR
+says otherwise) from its target moves toward it until it is that far away, which removes extra
+blue and the violet cast both. Pixels within that distance don't change, and every pixel keeps
+its luma, so the drawing stays. Lake water, warm rock and purple index-38 pixels are left alone.
+The sheet keeps its palette: new colours snap to the nearest colour it already uses, so the other
+wonders are untouched.
 
 Writes <out_dir>/NaturalWonders.pcx and <out_dir>/_preview/NaturalWonders_pines.png.
 """
@@ -34,11 +36,15 @@ WONDERS = ["Angel Falls", "Yosemite", "Mount Fuji", "Yellowstone", "Mount Everes
            "Wadi Rum", "Eyjafjallajokull", "Ha Long Bay", "Lofoten Skerries", "Geirangerfjord",
            "Delicate Arch", "Savanna"]            # C3X's default.districts_natural_wonders_config order
 REF = os.path.join(paths.ART, "DayNight", "Winter", "1200", "grassland forests.pcx")
-REF_ROWS = slice(8 * CH, 10 * CH)                 # the pine forests
+REF_ROWS = {"pines": slice(8 * CH, 10 * CH),       # the pine forests
+            "jungle": slice(0, 4 * CH)}            # large and small jungle
+JUNGLE = {"Tropical Rainforest", "Zhangjiajie"}    # terrain_type = jungle in C3X's config
 LUMA = np.array([0.2126, 0.7152, 0.0722])
 EDGES = np.arange(0, 257, 16, dtype=float)
 CENTRES = (EDGES[:-1] + EDGES[1:]) / 2
-TOLERANCE = float(os.environ.get("NW_TOLERANCE", 10))   # colour distance allowed from the terrain pines
+TOLERANCE = float(os.environ.get("NW_TOLERANCE", 10))   # colour distance allowed from the terrain
+TOLERANCE_FOR = {"Tropical Rainforest": 0.0,       # all the way: its whole canopy is snow on jungle
+                 "Zhangjiajie": 4.0}
 
 
 def sheet(path):
@@ -76,10 +82,12 @@ def at(rmp, L):
 
 def recolour(idx, pal, names):
     ref_idx, ref_pal = sheet(REF)
-    r = ref_idx[REF_ROWS]
-    ref_rgb = ref_pal[r[r < 254]].astype(float)
-    ref_rgb = ref_rgb[~magenta(ref_rgb)]
-    ref = ramp(ref_rgb, np.ones(len(ref_rgb)))
+    refs = {}
+    for kind, rows in REF_ROWS.items():
+        r = ref_idx[rows]
+        ref_rgb = ref_pal[r[r < 254]].astype(float)
+        ref_rgb = ref_rgb[~magenta(ref_rgb)]
+        refs[kind] = (ramp(ref_rgb, np.ones(len(ref_rgb))), float(np.mean(ref_rgb[:, 2] - ref_rgb[:, 0])))
 
     usable = np.setdiff1d(np.unique(idx[idx < 254]), [i for i in range(254) if magenta(pal[i:i + 1].astype(float))[0]])
     cand = pal[usable].astype(float)
@@ -87,6 +95,9 @@ def recolour(idx, pal, names):
     out = idx.copy()
     report = []
     for name in names:
+        kind = "jungle" if name in JUNGLE else "pines"
+        ref, ref_br = refs[kind]
+        tol = TOLERANCE_FOR.get(name, TOLERANCE)
         row, col = divmod(WONDERS.index(name), 4)
         sl = (slice(row * CH, (row + 1) * CH), slice(col * CW, (col + 1) * CW))
         cell = idx[sl]
@@ -97,7 +108,7 @@ def recolour(idx, pal, names):
         target = at(ref, L)
         target += (L - (target * LUMA).sum(1))[:, None]                     # at the pixel's own luma
         off = np.linalg.norm(rgb - target, axis=1)                          # same luma: a colour difference
-        w = np.where(off > TOLERANCE, 1 - TOLERANCE / np.maximum(off, 1e-6), 0.0) * ~keep
+        w = np.where(off > tol, 1 - tol / np.maximum(off, 1e-6), 0.0) * ~keep
         w *= smoothstep(-4.0, 8.0, rgb[:, 2] - rgb[:, 0])                   # never warm rock
         new = np.clip(rgb + w[:, None] * (target - rgb), 0, 255)
         uniq, inv = np.unique(np.round(new).astype(int), axis=0, return_inverse=True)
@@ -112,7 +123,7 @@ def recolour(idx, pal, names):
         err = np.abs(pal[snapped].astype(float) - new)[changed].mean()
         br = lambda a: float(np.mean((a[:, 2] - a[:, 0])[~keep]))
         report.append(f"{name}: {int(changed.sum())} pixels, blue minus red {br(rgb):+.1f} -> "
-                      f"{br(pal[sub].astype(float)):+.1f} (terrain pines {float(np.mean(ref_rgb[:, 2] - ref_rgb[:, 0])):+.1f}), "
+                      f"{br(pal[sub].astype(float)):+.1f} (terrain {kind} {ref_br:+.1f}, tolerance {tol:g}), "
                       f"snap error {err:.1f}")
     return out, report
 
