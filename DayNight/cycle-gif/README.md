@@ -98,6 +98,10 @@ the game, so all 96 take about 16 minutes.
 - **Gif:** quality 95 at 5 fps, so each hour shows for 200 ms and the loop takes 19 s. 9.5 MB.
   - At 8 fps the hours went by too fast. The frame rate doesn't change the file size.
 
+Remade on 2026-12-15 with that day's Winter art, at 3 fps: each hour shows for about 330 ms and
+the loop takes 32 s. Only the 24 Winter frames were retaken. Summer noon and Fall 22:00, retaken
+in the new clones, matched the old frames pixel for pixel, so the other seasons' frames were kept.
+
 What was learned making it:
 
 - **Nothing in the crop moves.** The earlier save had a galley in the lake west of Kyoto, and

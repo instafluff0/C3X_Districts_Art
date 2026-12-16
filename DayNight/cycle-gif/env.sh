@@ -15,6 +15,6 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # This crop takes in Kyoto, its neighbourhoods, the colosseum and the volcano's glow.
 : "${GIF_CROP:=290 144 480 384}"
 : "${GIF_QUALITY:=95}"
-: "${GIF_FPS:=5}"                                 # 200 ms an hour: a 19 s loop
+: "${GIF_FPS:=3}"                                 # about 330 ms an hour: a 32 s loop
 : "${GIF_OUT:=$GIF_WORK/cycle.gif}"
 export CIV3_RECOMP CIV3_GAME GIF_SAVE GIF_WORK PY GIF_KEYS GIF_PLAY GIF_WORKERS GIF_CROP GIF_QUALITY GIF_FPS GIF_OUT
