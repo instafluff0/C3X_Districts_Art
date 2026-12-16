@@ -18,7 +18,8 @@ strict Civ3 PCX.
   `dist/`, from `1200` and `Annotations`, and runs this folder's normalizers on them.
 - **`NaturalWonders.pcx`.** The copy in `Art/Districts/Winter/1200/` has its own winter art,
   apart from this set, and the tools leave it alone except `nw_pines.py`, which matches some
-  wonders' snowy trees to the terrain's (see [Natural wonders](#natural-wonders-nw_pinespy)).
+  wonders' snowy trees to the terrain's, and `nw_fringe.py`, which cleans pink and green dots
+  off their outlines (see [Natural wonders](#natural-wonders-nw_pinespy)).
   Since 2026-12-15 it is the same file as Instafluff_Scenario's.
 - **Instafluff_Scenario.** The scenario repo carries its own installed copies, committed there
   as `d9d1f37`. They are the same files plus 4 scenario-only districts: `SolarFarm`,
@@ -110,11 +111,12 @@ night lights come from Summer's `goodyhuts_lights.pcx`.
 git -C path/to/Instafluff_Scenario show 41ee1eb:Art/Districts/Winter/1200/NaturalWonders.pcx > work/NaturalWonders_orig.pcx
 $PY nw_pines.py work/NaturalWonders_orig.pcx work/nw "Moraine Lake" "Tropical Rainforest" \
     Zhangjiajie Yellowstone "Angel Falls" Yosemite
+$PY nw_fringe.py work/nw/NaturalWonders.pcx work/nw_fringe
 ```
 
-This rebuilds the committed sheet byte for byte, here and in the scenario. Run it once, on the
-sheet from before the fixes: on its own output it nudges more pixels, because colours snap to
-the palette. The sheet starts from the scenario's copy because the copy this repo had before
+`work/nw_fringe/NaturalWonders.pcx` is the committed sheet, byte for byte, here and in the
+scenario. Run the steps once, in this order, on the sheet from before the fixes: on its own
+output `nw_pines.py` nudges more pixels, because colours snap to the palette. The sheet starts from the scenario's copy because the copy this repo had before
 2026-12-15 drew purple in game (see [Natural wonders](#natural-wonders-nw_pinespy)).
 
 **Plains, desert and tundra**
@@ -370,8 +372,29 @@ stripes along their edges (Lofoten Skerries, Moraine Lake, Wadi Rum, Kilimanjaro
 and a solid purple background behind the Tropical Rainforest. C3X draws index 38 like any other
 colour: in game, Moraine Lake had a purple bar down its right edge. Instafluff_Scenario's copy
 had the same art with those pixels transparent, so this repo now uses the scenario's copy. Its
-only index-38 pixels are 17 single edge pixels of Great Barrier Reef's floes and Mount Everest,
-part of the painting.
+last 17 purple pixels, on the edges of Great Barrier Reef's floes and Mount Everest, were part of
+the outline fringe below, and are repainted: the sheet has no `#9B38D5` left.
+
+**Pink and green outline dots (`nw_fringe.py`).** The Winter wonders were painted with soft
+edges over a magenta or green background, and the conversion to an indexed PCX kept the blend:
+along many outlines, pixels were part art and part `#FF00FF` or `#00FF00`, and showed on the map
+as purplish-pink and green dots. Inside the wonders 0.74% of pixels are that pink (min(R,B) − G
+above 20), the painting's own lilac shading, but on the outline it was 11.3%; green (G −
+max(R,B) above 10) was 0.08% inside and 4.4% on the outline. Summer's sheet has neither.
+
+A fringe pixel is an opaque pixel at most 2 px from transparency that is pinker than the art
+next to it by more than 15, or greener by more than 8. The art next to it is the median of the
+clean opaque pixels around it. Each is un-mixed: written as a·N + b·K of that neighbour colour N
+and the key colour K by least squares, it becomes N's colour at the brightness a / (1 − b)
+gives, so a dark outline stays dark. That repaints 1,029 pink and 292 green pixels, most on
+Geirangerfjord (213), Lofoten Skerries (178), Great Barrier Reef (115), Wadi Rum (94) and
+Zhangjiajie (90). The outline's pink share is now 0.28%, under the inside's, and no green is
+left. Transparency and every other pixel are unchanged. New colours snap to the clean pixels'
+palette within 6, and the rest take the palette slots only the fringe used, slot 38 included.
+
+Made on 2026-12-15 and checked in game at noon, 0700 and 2200 around Zhangjiajie, the
+rainforest and Moraine Lake (the test save from the jungle wonders). Close up, Zhangjiajie's
+pink tips and a green streak are gone; at map scale the outlines simply read as snow.
 
 ### Scenario resources (`resources.py`)
 
@@ -447,6 +470,7 @@ differ only by quantiser noise and that bug.
 | `huts.py` | Goody huts: snow on the ground, the thatch keeps its colour |
 | `land_texture.py` | Winter plains a step more beige, faint stones on the desert, mottled grey tundra |
 | `nw_pines.py` | Natural wonders' snowy trees, matched to the terrain's pine forests or jungle |
+| `nw_fringe.py` | Natural wonders: pink and green dots cleaned off the outlines |
 | `resources.py` | Instafluff_Scenario's Winter resources: the 26 Winter icons, and its extras muted the same way |
 | `stage_run.sh`, `dryrun.sh` | Run the day/night scripts in `..` on one season |
 | `preview.py`, `sheets.py`, `cycle_sheet.py`, `zoom.py`, `dpreview.py`, `dmosaic.py`, `dcycle.py` | Previews |
