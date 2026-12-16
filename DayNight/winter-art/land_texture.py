@@ -1,10 +1,10 @@
-"""Winter plains a step more beige, and faint stones and grit on the desert's white snow.
+"""Winter plains a step more beige, faint stones on the desert, and greyer, mottled tundra.
 
 usage: land_texture.py <painted_1200_dir> <out_dir> [sheet ...]
 
 <painted_1200_dir> holds the Winter terrain sheets as painted, before this script (see the
-README for taking them from git). With no sheet names, the 8 terrain sheets that hold plains or
-desert and the plains and desert irrigation sheets are done. Writes <out_dir>/<sheet>.pcx.
+README for taking them from git). With no sheet names, the 10 terrain sheets that hold plains,
+desert or tundra and their 3 irrigation sheets are done. Writes <out_dir>/<sheet>.pcx.
 
 Each pixel's land type comes from Summer's sheet of the same name (the untouched Civ3 original):
 the nearest of that sheet's three pure-tile colours, cleaned with a 5x5 majority and softened with
@@ -18,6 +18,10 @@ a 1 px blur. Coast, blend shapes and transparency don't change.
   dark underneath, and some have a cap of snow; each casts a blue snow shadow below and to the
   right. They gather in loose patches. Positions are random but fixed, seeded by the sheet's
   name, and only where the whole stone is inside the tile and on desert.
+- Tundra: a little greyer all over (L -2.5), and more so in soft blue-grey patches (up to L -9
+  and b -3.5 more). The patches are Summer tundra's own light and dark, a few to ~15 px across.
+  Every open tundra square on the map is drawn with one tile, so random patches would repeat
+  as the same blobs; Summer's pattern was painted to hide that, and joins up across tiles.
 - Irrigation sheets get their ground's colour change on the fields only, and no stones.
 
 The settings below can be overridden from the environment while tuning (e.g. PEBBLES=12).
@@ -47,6 +51,11 @@ PEBBLE_L = _env("PEBBLE_L", 74)         # the stones' mean lightness
 PEBBLE_ALPHA = _env("PEBBLE_ALPHA", 0.3)    # how much a stone shows over the snow
 SPECKS = _env("SPECKS", 50)             # grains of grit per 1,000 desert pixels
 GRIT_L = _env("GRIT_L", 4)              # how much darker a grain is (0.5 to 1.5 times this)
+TUNDRA_GREY = _env("TUNDRA_GREY", 2.5)  # L taken off all of the tundra
+TUNDRA_MOTTLE = _env("TUNDRA_MOTTLE", 9)    # up to this much more L off in its patches
+TUNDRA_COOL = _env("TUNDRA_COOL", 3.5)  # up to this much b off in the patches: blue-grey
+TUNDRA_FINE = _env("TUNDRA_FINE", 1.5)  # the patches: Summer's light and dark blurred this much (px),
+TUNDRA_COARSE = _env("TUNDRA_COARSE", 10)   # less its blur by this much
 
 # Stones, drawn small: L lit, S stone, D dark, h blue snow shadow, w snow cap, . untouched.
 STONES = [s.strip("\n").split("\n") for s in ("""
@@ -86,9 +95,11 @@ SDD
 """)]
 WEIGHTS = np.array([3, 5, 6, 1, 2, 2, 3, 2], float)
 
-TYPES = {"pgc": ("plains", "grassland", "coast"), "dgc": ("desert", "grassland", "coast"),
-         "dpc": ("desert", "plains", "coast"), "dgp": ("desert", "grassland", "plains")}
-IRRIGATION = {"irrigation PLAINS": "plains", "irrigation DESETT": "desert"}   # sic: DESETT
+TYPES = {"tgc": ("tundra", "grassland", "coast"), "pgc": ("plains", "grassland", "coast"),
+         "dgc": ("desert", "grassland", "coast"), "dpc": ("desert", "plains", "coast"),
+         "dgp": ("desert", "grassland", "plains")}
+IRRIGATION = {"irrigation PLAINS": "plains", "irrigation DESETT": "desert",   # sic: DESETT
+              "irrigation TUNDRA": "tundra"}
 SUMMER = os.path.join(paths.ART, "DayNight", "Summer", "1200")
 
 M = np.array([[0.4124, 0.3576, 0.1805], [0.2126, 0.7152, 0.0722], [0.0193, 0.1192, 0.9505]])
@@ -149,6 +160,28 @@ def plains(lab, w):
     d[..., 1:] = np.maximum(d[..., 1:], 0)
     k = np.array((PLAINS_K, PLAINS_KC, PLAINS_KC)) - 1
     return lab + w[..., None] * d * k
+
+
+def summer_mottle(summer_lab, op):
+    """Summer tundra's own light and dark at the size of soft patches, as 0..1 (1 where Summer is
+    darkest). Summer's tiles were painted to join without seams, so the patches do too."""
+    L = summer_lab[..., 0]
+
+    def blur(a, s):
+        return gaussian_filter(np.where(op, a, 0), s) / np.maximum(gaussian_filter(op.astype(float), s), 1e-6)
+
+    dev = blur(L, TUNDRA_FINE) - blur(L, TUNDRA_COARSE)
+    z = -dev / max(dev[op].std(), 1e-6)
+    return np.where(op, np.clip((z + 0.5) / 2.5, 0, 1), 0)
+
+
+def tundra(lab, w, summer_lab, op):
+    """Greyer tundra: all of it a little darker, more so in soft blue-grey patches."""
+    patches = summer_mottle(summer_lab, op)
+    out = lab.copy()
+    out[..., 0] -= w * (TUNDRA_GREY + TUNDRA_MOTTLE * patches)
+    out[..., 2] -= w * TUNDRA_COOL * patches
+    return out
 
 
 def desert_dim(lab, w):
@@ -218,7 +251,12 @@ def do_sheet(src, out, name):
     lab = to_lab(pw[xw])
     wp = sum(soft[j] for j, t in enumerate(types) if t == "plains") * op
     wd = sum(soft[j] for j, t in enumerate(types) if t == "desert") * op
+    wt = sum(soft[j] for j, t in enumerate(types) if t == "tundra") * op
     note = []
+    if np.any(wt):
+        xs, ps = load(find(SUMMER, name))
+        lab = tundra(lab, wt, to_lab(ps[xs]), op)
+        note.append("tundra")
     if np.any(wp):
         lab = plains(lab, wp)
         note.append("plains")
@@ -241,7 +279,8 @@ def do_irrigation(src, out, name):
     channel = (ls[..., 1] < -12) & (ls[..., 2] < 8)                         # cyan water
     field = gaussian_filter((~channel & op & (xs < 254)).astype(float), 0.7) * op
     lab = to_lab(pw[xw])
-    lab = plains(lab, field) if ground == "plains" else desert_dim(lab, field)
+    lab = {"plains": lambda: plains(lab, field), "desert": lambda: desert_dim(lab, field),
+           "tundra": lambda: tundra(lab, field, ls, op)}[ground]()
     err = write(out, src_path, xw, lab)
     print(f"{name}: {ground} fields; quantise error {err:.2f}/255")
 

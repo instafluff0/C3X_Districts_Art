@@ -12,7 +12,7 @@ and the terrain buildings (forts, camps, the mine, barricades). Every file is a 
 
 - **Winter terrain.** The land sheets in `Art/DayNight/Winter/1200` are as painted, except
   plains and desert: `land_texture.py` made the plains a step more beige and laid faint stones
-  on the desert (see [Plains and desert](#plains-and-desert-land_texturepy)).
+  on the desert (see [Plains, desert and tundra](#plains-desert-and-tundra-land_texturepy)).
 - **The other 23 hours aren't in git.** [`../generate.sh`](../README.md) builds them into
   `dist/`, from `1200` and `Annotations`, and runs this folder's normalizers on them.
 - **`NaturalWonders.pcx`.** The copy in `Art/Districts/Winter/1200/` has its own winter art,
@@ -103,17 +103,18 @@ sheet from before the fixes: on its own output it nudges more pixels, because co
 the palette. The sheet starts from the scenario's copy because the copy this repo had before
 2026-12-15 drew purple in game (see [Natural wonders](#natural-wonders-nw_pinespy)).
 
-**Plains and desert**
+**Plains, desert and tundra**
 
 ```bash
 mkdir -p work/painted
-for n in xpgc xdgc xdpc xdgp lxpgc lxdgc lxdpc lxdgp "irrigation PLAINS" "irrigation DESETT"; do
+for n in xpgc xdgc xdpc xdgp xtgc lxpgc lxdgc lxdpc lxdgp lxtgc \
+         "irrigation PLAINS" "irrigation DESETT" "irrigation TUNDRA"; do
   git -C ../.. show "888014f:Art/DayNight/Winter/1200/$n.pcx" > "work/painted/$n.pcx"
 done
 $PY land_texture.py work/painted work/land
 ```
 
-This rebuilds the 10 committed sheets byte for byte from the sheets as painted. Copy them into
+This rebuilds the 13 committed sheets byte for byte from the sheets as painted. Copy them into
 `Art/DayNight/Winter/1200`. Run it on the painted sheets only: on its own output it would
 strengthen the plains again and lay a second set of stones.
 
@@ -242,13 +243,13 @@ on its own with the city model and its era's settings, so any cell can have its 
   so they still read on snow. The green tank traps keep their paint.
 - **The modern camp's crane** stays yellow, with a dusting (`keep_yellow`).
 
-### Plains and desert (`land_texture.py`)
+### Plains, desert and tundra (`land_texture.py`)
 
 The Winter land is one bright snowfield, with grassland a faint blue and plains a faint
 pinkish beige. The desert was the brightest and flattest of all (92% of a desert tile above L 97,
 the same white as tundra), so it glared, and the plains were hard to pick out. Stronger colour
 for each land type was tried and turned down: it made the snowfield look odd. This changes only
-plains and desert, and keeps their colours.
+plains, desert and tundra, and keeps them a snowfield.
 
 - **Plains.** Each plains pixel's difference from the white snow is doubled in lightness, and
   multiplied by 2.5 on the warm side of its colour. The blue flecks painted into the plains keep
@@ -259,20 +260,28 @@ plains and desert, and keeps their colours.
   The positions are random but fixed, seeded by each sheet's name. Stones sit only where the
   whole stone is inside the tile and on desert, so none is cut at a tile's edge, and a large
   desert shows no grid or repeats.
-- **Irrigation.** The plains and desert irrigation fields get the same colour change, and no
-  stones.
+- **Tundra.** It was the same flat white as the desert. Now it is a little greyer all over
+  (L −2.5), and more so in soft blue-grey patches (up to L −9 and b −3.5 more). The patches are
+  Summer tundra's own light and dark, a few to about 15 px across. Every open tundra square on
+  the map is drawn with the same tile, so random patches repeated as the same blobs on every
+  square; Summer's pattern was painted to hide that, and joins up across tiles.
+- **Irrigation.** The irrigation fields get their ground's colour change, and no stones.
 
 Land types come from Summer's sheet of the same name, as for every Winter land sheet. Means of
 the pure tiles, in Lab:
 
-| | Grassland | Plains | Desert | Plains to grassland / desert |
-|---|---|---|---|---|
-| As painted | 93.7, −0.5, −7.4 | 94.8, 1.2, −1.7 | 98.7, −0.1, −0.9 | 6.1 / 4.2 |
-| Now | unchanged | 90.8, 3.4, −1.3 | 96.8, −0.1, −0.7 | 7.8 / 7.0 |
+| | Grassland | Plains | Desert | Tundra | Plains to grassland / desert |
+|---|---|---|---|---|---|
+| As painted | 93.7, −0.5, −7.4 | 94.8, 1.2, −1.7 | 98.7, −0.1, −0.9 | 98.7, −0.1, −0.9 | 6.1 / 4.2 |
+| Now | unchanged | 90.8, 3.4, −1.3 | 96.8, −0.1, −0.7 | 94.3, −0.1, −1.8 | 7.8 / 7.0 |
 
-The share of a desert tile above L 97 fell from 92% to 68%. Made on 2026-12-15 and checked in
-game on Instafluff_Scenario at noon, 0700, 1700 and 2200. The stones stay faint in the golden
-dawn and the rose sunset, and almost vanish at night.
+The share of a desert tile above L 97 fell from 92% to 68%, and of a tundra tile from 90% to 8%.
+Tundra and desert are close in mean colour; they differ by their texture: soft grey patches
+against small stones. Plains and desert were made on 2026-12-15, tundra later that day. All
+three were checked in game on Instafluff_Scenario at noon, 0700, 1700 and 2200. The stones and
+patches stay faint in the golden dawn and the rose sunset, and almost vanish at night. The 555
+AD save has no explored tundra, so it was checked in a copy with the tundra north of the
+explored land revealed.
 
 ### Natural wonders (`nw_pines.py`)
 
@@ -365,7 +374,7 @@ differ only by quantiser noise and that bug.
 | `build.py`, `annot.py`, `strict_validate.py`, `normalize_hours.py` | Cities |
 | `districts.py`, `dannot.py`, `dvalidate.py`, `dnormalize.py` | Districts (per-sheet settings live in `districts.CONF`) |
 | `terrain.py` | Terrain buildings (per-cell settings live in `terrain.CELLS`) |
-| `land_texture.py` | Winter plains a step more beige, faint stones and grit on the desert |
+| `land_texture.py` | Winter plains a step more beige, faint stones on the desert, mottled grey tundra |
 | `nw_pines.py` | Natural wonders' snowy trees, matched to the terrain's pine forests or jungle |
 | `stage_run.sh`, `dryrun.sh` | Run the day/night scripts in `..` on one season |
 | `preview.py`, `sheets.py`, `cycle_sheet.py`, `zoom.py`, `dpreview.py`, `dmosaic.py`, `dcycle.py` | Previews |
