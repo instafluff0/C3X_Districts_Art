@@ -1,11 +1,12 @@
 # Winter cities and districts
 
 Snow-covered versions of C3X's Winter day/night art for the city sheets, the district sheets
-and the terrain buildings (forts, camps, the mine, barricades). Every file is a strict Civ3 PCX.
+the terrain buildings (forts, camps, the mine, barricades) and the goody huts. Every file is a
+strict Civ3 PCX.
 
 | Path (from the repo root) | What | Files |
 |---|---|---|
-| `Art/DayNight/Winter/` | The 10 city sheets (`rAMER rASIAN rEURO rMIDEAST rROMAN`, `AMERWALL … ROMANWALL`) and `TerrainBuildings.PCX` in `1200`, and the cities' 10 `Annotations`. `1200` also holds the Winter terrain. | 21 |
+| `Art/DayNight/Winter/` | The 10 city sheets (`rAMER rASIAN rEURO rMIDEAST rROMAN`, `AMERWALL … ROMANWALL`), `TerrainBuildings.PCX` and `goodyhuts.pcx` in `1200`, and the cities' 10 `Annotations`. `1200` also holds the Winter terrain. | 22 |
 | `Art/Districts/Winter/` | 49 district sheets in `1200`, and 48 `Annotations` | 97 |
 | `DayNight/winter-art/` | This folder: the generator, validators and normalizers | |
 | `DayNight/` | The day/night scripts, shared with the other seasons | |
@@ -23,6 +24,10 @@ and the terrain buildings (forts, camps, the mine, barricades). Every file is a 
   as `d9d1f37`. They are the same files plus 4 scenario-only districts: `SolarFarm`,
   `TechnologyPark`, `WondersCustom` and `WondersCustomTall`. The scenario keeps its city
   annotations as `Winter/1200/<name>_lights.PCX` rather than in `Annotations/`.
+- **Scenario resources.** Instafluff_Scenario has its own, bigger `resources.pcx` (19 extra
+  resources), so this repo's Winter sheet never reached it: until 2026-12-15 its Winter
+  resources were Summer's. `resources.py` makes its Winter sheet (see
+  [Scenario resources](#scenario-resources-resourcespy)).
 - **Base game install.** Installed into `C3X_R28` and the scenario on 2026-12-02. To install
   now, build a release with `../generate.sh` and copy its `DayNight` and `Districts` folders
   into the game's `Art`.
@@ -90,6 +95,15 @@ This needs neither `C3X_STOCK_ART` nor a staging run. It reads Summer's
 transparency masks itself. Its night lights come from Summer's `TerrainBuildings_lights.PCX`,
 which still fits because no sprite moves.
 
+**Goody huts**
+
+```bash
+$PY huts.py work/huts                                  # + work/huts/_preview/goodyhuts.png
+```
+
+Like `terrain.py`, it reads Summer's `goodyhuts.pcx`, the untouched Conquests original, and its
+night lights come from Summer's `goodyhuts_lights.pcx`.
+
 **Natural wonders**
 
 ```bash
@@ -118,11 +132,28 @@ This rebuilds the 13 committed sheets byte for byte from the sheets as painted. 
 `Art/DayNight/Winter/1200`. Run it on the painted sheets only: on its own output it would
 strengthen the plains again and lay a second set of stones.
 
+**Scenario resources**
+
+```bash
+S=<Instafluff_Scenario folder>
+R=work/res_stage/scen
+mkdir -p $R/1200 $R/Annotations
+cp ../../Art/DayNight/Winter/Annotations/*_lights.PCX $R/Annotations/   # stage_run.sh needs some
+$PY resources.py "$S/Art/DayNight/Summer/1200/resources.pcx" $R/1200/resources.pcx
+PY=$PY bash stage_run.sh $R
+```
+
+Then copy each hour's `resources.pcx` into the scenario's `Art/DayNight/Winter/<hour>/`. The
+sheet and its hours belong to the scenario, not this repo: the extra icons only exist there.
+`stage_run.sh` takes `generate.sh`'s settings, and run on this repo's Winter sheet the same way
+it rebuilds the release's 24 Winter `resources.pcx` hours byte for byte. Run `resources.py`
+again whenever the scenario's resources change.
+
 **Publishing the result**
 
 - **Base set.** Copy the staged files in `1200` and `Annotations` over the ones in
   `Art/DayNight/Winter` (cities) or `Art/Districts/Winter`, and `work/terrain/TerrainBuildings.PCX`
-  into `Art/DayNight/Winter/1200`. Copy files, not whole folders:
+  and `work/huts/goodyhuts.pcx` into `Art/DayNight/Winter/1200`. Copy files, not whole folders:
   `Art/DayNight/Winter/1200` also holds the terrain. The hour folders aren't needed:
   `SEASONS=Winter bash ../generate.sh` makes the same ones in `dist/`. The scenario-only
   sheets belong in the scenario repo, not here.
@@ -243,6 +274,23 @@ on its own with the city model and its era's settings, so any cell can have its 
   so they still read on snow. The green tank traps keep their paint.
 - **The modern camp's crane** stays yellow, with a dusting (`keep_yellow`).
 
+### Goody huts (`huts.py`)
+
+`goodyhuts.pcx` holds 3×3 cells of 128×64, 8 of them used: villages of round thatched huts on a
+patch of grass. Until 2026-12-15 Winter used Summer's huts. Each cell is now snowed on its own
+with the city model and the ancient era's settings, except for how much snow the roofs take.
+
+A goody hut is something to find on the map, so it has to stay easy to spot. In summer the
+yellow-green grass around the huts does most of that; in winter it turns to snow, as around the
+cities. With an ancient city's roofs (snow on 86% of the thatch) the huts went nearly white and
+hard to find. So snow lies only on the roofs' edges and a little on their tops (`warm_cov`,
+`flat_cov` and `neutral_cov` of 0.15, 0.15 and 0.10), and the thatch keeps its colour.
+
+Checked in game on 2026-12-15 at noon, 0700, 1700 and 2200, with huts placed around Kyoto in a
+copy of an Instafluff_Scenario save, against stronger snow (0.86, 0.45 and 0.25 on the thatch).
+The huts read as thatch under snow in the golden dawn and the rose sunset, and their fires
+still light at night.
+
 ### Plains, desert and tundra (`land_texture.py`)
 
 The Winter land is one bright snowfield, with grassland a faint blue and plains a faint
@@ -325,6 +373,28 @@ had the same art with those pixels transparent, so this repo now uses the scenar
 only index-38 pixels are 17 single edge pixels of Great Barrier Reef's floes and Mount Everest,
 part of the painting.
 
+### Scenario resources (`resources.py`)
+
+Instafluff_Scenario's `resources.pcx` is 300×400: the 26 standard icons, then 19 of its own, 17 in use
+(fossils, films, music, glassware, the Spartan, stone, copper, hardwood, crabs, niter, rum,
+bison and others). The aim in winter is only that the icons blend into the snow a little; they
+must stay easy to spot, so nothing is buried in snow.
+
+- **The 26 standard icons** become this repo's Winter ones. `resources.py` first checks that
+  each is pixel for pixel the standard Summer icon.
+- **The extras** get the same change as those 26, fitted over all their pixels in Lab:
+  lightness kept, colour muted to about a third and a little cooler
+  (a′ = 0.38 a − 0.07 b + 0.9, b′ = −0.09 a + 0.42 b − 2.2). Since lightness doesn't change,
+  every icon keeps its shading and outline.
+- Transparency and the cell borders (index 254) don't change. The borders keep the sheet's own
+  colour there, not `#00FF00`, so the hours' green removal leaves them alone, as in the
+  standard sheets.
+
+Made on 2026-12-15 and checked in game at noon, 0700, 1700 and 2200, around Kyoto, in a copy of
+an Instafluff_Scenario save with the 17 extra resources placed on explored land. The Spartan,
+stone, copper, crab and bison showed (the others need techs Japan doesn't have in 555 AD).
+They blend in without fading, through the golden dawn, the rose sunset and the night.
+
 ## How the hours are made
 
 `stage_run.sh <season dir>` repeats [`../generate.sh`](../README.md) →
@@ -374,7 +444,9 @@ differ only by quantiser noise and that bug.
 | `build.py`, `annot.py`, `strict_validate.py`, `normalize_hours.py` | Cities |
 | `districts.py`, `dannot.py`, `dvalidate.py`, `dnormalize.py` | Districts (per-sheet settings live in `districts.CONF`) |
 | `terrain.py` | Terrain buildings (per-cell settings live in `terrain.CELLS`) |
+| `huts.py` | Goody huts: snow on the ground, the thatch keeps its colour |
 | `land_texture.py` | Winter plains a step more beige, faint stones on the desert, mottled grey tundra |
 | `nw_pines.py` | Natural wonders' snowy trees, matched to the terrain's pine forests or jungle |
+| `resources.py` | Instafluff_Scenario's Winter resources: the 26 Winter icons, and its extras muted the same way |
 | `stage_run.sh`, `dryrun.sh` | Run the day/night scripts in `..` on one season |
 | `preview.py`, `sheets.py`, `cycle_sheet.py`, `zoom.py`, `dpreview.py`, `dmosaic.py`, `dcycle.py` | Previews |
