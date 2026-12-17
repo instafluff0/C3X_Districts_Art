@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Staging replica of DayNight/generate.sh process_art_set for ONE season folder.
 # usage: stage_run.sh <season_dir> [hour]   (hour omitted = all 0100..2400)
-# Uses the scripts in .. (DayNight/) by default (override with DNS=...).
+# Uses the scripts in .. (DayNight/) by default (override with DNS=...), with generate.sh's Winter
+# settings. The snow shading measures the snow on this repo's Summer + Winter terrain noon sheets,
+# as generate.sh does (override with ART=<an Art folder>).
 set -euo pipefail
 S="$(cd "$(dirname "$0")" && pwd)"
 DNS="${DNS:-$S/..}"
+ART="${ART:-$S/../../Art}"
 PY="${PY:-python3}"; export PYTHONDONTWRITEBYTECODE=1
 data_dir="$1"; ONLY_HOUR="${2:-}"; NOON_SUBFOLDER=1200
 HOUR_ARGS=(); [[ -n "$ONLY_HOUR" ]] && HOUR_ARGS=( --only-hour "$ONLY_HOUR" )
@@ -16,7 +19,11 @@ LK_ARGS=(); for c in "${LIGHT_KEYS[@]}"; do LK_ARGS+=( --light-key "$c" ); done
 STYLE_ARGS=(); for s in "${LIGHT_STYLES[@]}"; do STYLE_ARGS+=( --light-style "$s" ); done
 NA_ARGS=(); [[ "${NOON_ANCHOR:-no}" == yes ]] && NA_ARGS=( --noon-anchor )   # unset with an older DNS
 GL_ARGS=(); [[ "${DAWN_GOLD:-0}" != 0 ]] && GL_ARGS+=( --dawn-gold "$DAWN_GOLD" )   # likewise
-[[ "${SUNSET_GLOW:-0}" != 0 ]] && GL_ARGS+=( --sunset-glow "$SUNSET_GLOW" )
+SUNSET_GLOW="${WINTER_SUNSET_GLOW:-${SUNSET_GLOW:-0}}"                         # Winter's own evening
+[[ "$SUNSET_GLOW" != 0 ]] && GL_ARGS+=( --sunset-glow "$SUNSET_GLOW" )
+[[ -n "${WINTER_SUNSET_WARMTH:-}" ]] && GL_ARGS+=( --sunset-warmth "$WINTER_SUNSET_WARMTH" )
+[[ "${WINTER_SNOW_SHADING:-0}" != 0 ]] && GL_ARGS+=( --snow-shading "$WINTER_SNOW_SHADING" \
+  --snow-gain "$WINTER_SNOW_GAIN" --snow-reference "$ART/DayNight/Summer/1200" "$ART/DayNight/Winter/1200" )
 find "$data_dir/$NOON_SUBFOLDER" -maxdepth 1 -type f -iname '*_lights.pcx' -delete || true
 shopt -s nocaseglob; cp "$data_dir/Annotations"/*_lights.pcx "$data_dir/$NOON_SUBFOLDER"; shopt -u nocaseglob
 "$PY" "$DNS/civ3_day_night.py" --data "$data_dir" --noon 1200 --warmth "$WARMTH" --blue "$BLUE" --darkness "$DARKNESS" \

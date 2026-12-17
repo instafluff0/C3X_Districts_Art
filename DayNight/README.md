@@ -55,8 +55,8 @@ SEASONS="Fall Spring" bash generate.sh               # some seasons, every hour
 Partial builds update just those folders in `dist` and aren't checked or zipped. All the look
 settings (warmth, darkness, light styles and so on) are at the top of `generate.sh`.
 
-Other settings: `NOON_ANCHOR=no`, `DAWN_GOLD=0`, `SUNSET_GLOW=0` (see below), `ZIP=no`, `PY`,
-`SOURCE_DIR`, `OUT_DIR`.
+Other settings: `NOON_ANCHOR=no`, `DAWN_GOLD=0`, `SUNSET_GLOW=0`, `WINTER_EVENING=1`,
+`WINTER_SNOW_SHADING=0` (see below), `ZIP=no`, `PY`, `SOURCE_DIR`, `OUT_DIR`.
 
 ## Changes from C3X's copy
 
@@ -92,6 +92,28 @@ its own copy, without these changes.
   The settings are `GOLDEN_DAWN`, `SUNSET_GLOW` and `GLOW_COOL_PROTECT` in
   `civ3_day_night.py`. Night hours (2000–0400) and `1200` don't change, and the noon cap still
   holds. `DAWN_GOLD=0 SUNSET_GLOW=0` turns both off.
+- **A softer Winter evening** (`WINTER_EVENING=0.6`, `WINTER_SNOW_SHADING=1`). Snow shows the
+  light's colour at full strength, so the rose sunset that reads well on grass turned Winter's
+  snowfields pink. From 1800 the evening greying also flattened the snow into blotchy patches
+  of one colour. Two changes, for Winter only; the other seasons build byte for byte as before.
+  - `WINTER_EVENING` scales Winter's rose glow and the evening half of its warmth
+    (`civ3_day_night.py --sunset-glow 0.6 --sunset-warmth 0.6`). 1700 turns lavender-pink and
+    1800 a soft violet. The warmth curve is wide, so every hour from 1300 to 2300 is a little
+    cooler: 1500 goes from pinkish to lavender, and the night eases into 2400 with less red.
+    Mornings, `1200` and 2400 don't change.
+  - `WINTER_SNOW_SHADING` gives snow back the shading the twilight tint takes away
+    (`snow_shading.py`, `--snow-shading 1`). Snow's depth is in small differences: drifts a
+    little bluer and darker than the lit snow. The evening greying shrinks them: Winter's
+    desert kept about 60% of its noon colour variation at 1800 and 40% at 1900.
+    For the snow-like colours (light and nearly grey at noon), it moves each colour's offset from
+    the average snow back toward its noon offset, by the share the hour lost, and keeps the
+    hour's average colour. It is full at 0600 and 1800 and fades out over about 3½ hours either
+    side; hours that lost no shading (1200, the golden 0700–0900) are left alone. It measures
+    the snow on Winter's terrain noon sheets (`--snow-reference`: Summer's `1200` with Winter's
+    own on top) for every set, so a colour changes the same way on the terrain and the
+    districts. No colour gets brighter than at noon.
+  - Together they change Winter's 0300–0600 and 1300–2300. `WINTER_EVENING=1
+    WINTER_SNOW_SHADING=0` builds the earlier Winter.
 - **macOS.** `generate.sh` runs on macOS's bash 3.2. C3X's copy uses `${var,,}`, which needs
   bash 4.
 
@@ -103,6 +125,7 @@ its own copy, without these changes.
 | `check_release.py` | The completeness check (standard library only) |
 | `release_readme.txt` | The install note that goes in the zip |
 | `civ3_day_night.py` | Re-tints each sheet's palette for every hour |
+| `snow_shading.py` | Winter's twilight snow shading (`civ3_day_night.py --snow-shading`) |
 | `civ3_city_lights.py` | Adds the night glows, from the key colours in `*_lights.pcx` |
 | `civ3_postprocess_pixels.py` | Removes `#00FF00` pixels from the output |
 | `protected_pixels.py` | EntertainmentComplex pixels that keep their colours at night |

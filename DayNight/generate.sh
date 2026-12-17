@@ -14,6 +14,8 @@
 #   SEASONS      seasons to build (default all four)        ONLY_HOUR    one hour, e.g. 0300
 #   NOON_ANCHOR  yes (default) or no, see below             ZIP          no = skip the zip
 #   DAWN_GOLD    golden light after sunrise (default 1.0)   SUNSET_GLOW  rose light before sunset (1.0)
+#   SUNSET_WARMTH  the evening half of WARMTH (1.0)         WINTER_EVENING  Winter's share of both (0.6)
+#   WINTER_SNOW_SHADING  snow shading kept at twilight (1)  WINTER_SNOW_GAIN  how much (1.0 = noon's)
 #   PY           Python to use (default .venv/bin/python here if it exists, else python3)
 #   SOURCE_DIR   default ../Art                             OUT_DIR      default ../dist
 
@@ -57,6 +59,19 @@ NOON_SIGMA=1.0        # Gaussian width (hours) around 12:00 (larger = broader)
 NOON_ANCHOR="${NOON_ANCHOR:-yes}"  # 'yes' = tint relative to noon, so no hour is brighter than 1200; 'no' = C3X's look
 DAWN_GOLD="${DAWN_GOLD:-1.0}"      # golden light peaking an hour after SUNRISE_CENTER (0 = off: dawn mirrors dusk, as in C3X)
 SUNSET_GLOW="${SUNSET_GLOW:-1.0}"  # rose light peaking an hour before SUNSET_CENTER (0 = off, as in C3X)
+SUNSET_WARMTH="${SUNSET_WARMTH:-1.0}"  # scales the evening half of the WARMTH bump; mornings are unchanged
+# Winter's evening is less red: snow shows the light's colour at full strength, so the red that
+# reads as sunset on grass turns a snowfield pink. WINTER_EVENING scales Winter's SUNSET_GLOW and
+# the evening half of its warmth (1 = as the other seasons; 0.6 turns 17:00 lavender-pink).
+WINTER_EVENING="${WINTER_EVENING:-0.6}"
+WINTER_SUNSET_GLOW="$(awk "BEGIN { print $SUNSET_GLOW * $WINTER_EVENING }")"
+WINTER_SUNSET_WARMTH="$(awk "BEGIN { print $SUNSET_WARMTH * $WINTER_EVENING }")"
+# Winter only: give snow back the shading the twilight tint flattens (snow_shading.py), full at
+# 06:00 and 18:00 and gone by night. It measures the snow on Winter's terrain noon sheets, the
+# same for every set, so a colour shades the same way on the terrain and on the districts.
+WINTER_SNOW_SHADING="${WINTER_SNOW_SHADING:-1}"   # 0..1, 0 = off
+WINTER_SNOW_GAIN="${WINTER_SNOW_GAIN:-1.0}"       # the shading to aim for, 1 = noon's
+SNOW_SHADING=0 SNOW_GAIN=1.0                      # the other seasons
 
 # Examples
 #   --warmth 1.05 --blue 1.25 --darkness 1.15 --desat 0.9  --sat 1.02 --contrast 1.04   # Moody, cooler nights
@@ -186,10 +201,16 @@ process_art_set() {
     --noon-sigma "$NOON_SIGMA"
     --dawn-gold "$DAWN_GOLD"
     --sunset-glow "$SUNSET_GLOW"
+    --sunset-warmth "$SUNSET_WARMTH"
+    --snow-shading "$SNOW_SHADING"
+    --snow-gain "$SNOW_GAIN"
     "${LK_ARGS[@]}"
   )
   if [[ "$NOON_ANCHOR" == "yes" ]]; then
     dn_args+=( --noon-anchor )
+  fi
+  if [[ "$SNOW_SHADING" != 0 ]]; then
+    dn_args+=( --snow-reference "${SNOW_REFERENCE[@]}" )
   fi
 
   local -a cl_args=(
@@ -292,6 +313,13 @@ build_season() {
   copy_pcx "$src/$BASE_SEASON/Annotations" "$ann" lights
   copy_pcx "$src/$season/Annotations" "$ann" lights
   ensure_hour_folders "$out"
+  # Locals shadow the globals inside process_art_set, for this season only.
+  local SUNSET_GLOW="$SUNSET_GLOW" SUNSET_WARMTH="$SUNSET_WARMTH" SNOW_SHADING="$SNOW_SHADING" SNOW_GAIN="$SNOW_GAIN"
+  local -a SNOW_REFERENCE=( "$SOURCE_DIR/DayNight/$BASE_SEASON/$NOON_SUBFOLDER" "$SOURCE_DIR/DayNight/$season/$NOON_SUBFOLDER" )
+  if [[ "$season" == Winter ]]; then
+    SUNSET_GLOW="$WINTER_SUNSET_GLOW" SUNSET_WARMTH="$WINTER_SUNSET_WARMTH"
+    SNOW_SHADING="$WINTER_SNOW_SHADING" SNOW_GAIN="$WINTER_SNOW_GAIN"
+  fi
   process_art_set "$out" "$ann"
 }
 

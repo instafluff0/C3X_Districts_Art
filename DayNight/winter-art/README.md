@@ -145,11 +145,44 @@ $PY resources.py "$S/Art/DayNight/Summer/1200/resources.pcx" $R/1200/resources.p
 PY=$PY bash stage_run.sh $R
 ```
 
-Then copy each hour's `resources.pcx` into the scenario's `Art/DayNight/Winter/<hour>/`. The
-sheet and its hours belong to the scenario, not this repo: the extra icons only exist there.
+Then copy each hour's `resources.pcx` into the scenario's `Art/DayNight/Winter/<hour>/`, or
+make all of the scenario's hours at once as below. The sheet and its hours belong to the
+scenario, not this repo: the extra icons only exist there.
 `stage_run.sh` takes `generate.sh`'s settings, and run on this repo's Winter sheet the same way
 it rebuilds the release's 24 Winter `resources.pcx` hours byte for byte. Run `resources.py`
 again whenever the scenario's resources change.
+
+**The scenario's own hours**
+
+The scenario's Winter hour folders also hold sheets that aren't in the release, or differ from
+it. Its volcanoes have their own night glows (its `Volcanos*_lights.pcx`), its resources are its
+own, and it has `FogOfWar`, `Territory`, `StartLoc` and five extra districts: `SolarFarm`,
+`TechnologyPark`, `WindFarm`, `WondersCustom` and `WondersCustomTall`. Whenever the day/night
+settings change, remake all of its Winter hours from its own `1200`:
+
+```bash
+S=<Instafluff_Scenario folder>/Art
+T=work/scen_hours; mkdir -p $T/dn/Annotations $T/ds
+cp -R "$S/DayNight/Winter/1200" $T/dn/ && mv $T/dn/1200/*_lights.* $T/dn/Annotations/
+cp -R "$S/Districts/Winter/1200" "$S/Districts/Winter/Annotations" $T/ds/
+PY=$PY ./stage_run.sh $T/dn && $PY normalize_hours.py $T/dn
+PY=$PY ./stage_run.sh $T/ds
+$PY dnormalize.py $T/ds <every sheet in ../../Art/Districts/Winter/1200 but NaturalWonders> \
+  SolarFarm TechnologyPark WindFarm WondersCustom WondersCustomTall
+```
+
+Then copy every hour folder's files over the scenario's, except the three `*template*` sheets.
+The game doesn't use those; they date from June and `dnormalize.py` can't write
+`_template_natural_wonders.pcx`. The scenario keeps its terrain annotations in `1200`, hence the
+`mv`. Every sheet the release also has comes out the same as the release's, apart from the
+volcanoes' night hours and `resources.pcx`.
+
+Run with the settings of the time on 2026-12-17, this rebuilt the scenario's installed 1800
+byte for byte: all 70 terrain files and the 49 districts it shares with the release. The five
+extra districts matched pixel for pixel and colour for colour. Their 1800 files hadn't been
+normalized, so only the header and palette entry 254 differed. At 0100, 0200 and 2400, 14
+terrain sheets and `WindFarm` were still June's, made with C3X's older scripts. Remade the same
+day with the softer Winter evening, all 1888 changed files were installed.
 
 **Publishing the result**
 
@@ -179,6 +212,14 @@ and the night hours are unchanged, and a rebuilt 0300 still matches byte for byt
 **Golden dawn and rose sunset, 2026-12-13.** `generate.sh` also passes `--dawn-gold 1
 --sunset-glow 1` now (see [`..`](../README.md#changes-from-c3xs-copy)). `stage_run.sh` and
 `dryrun.sh` leave both off unless `DAWN_GOLD` and `SUNSET_GLOW` are set, as with `NOON_ANCHOR`.
+
+**Softer Winter evening, 2026-12-17.** `generate.sh` builds Winter with less evening red and
+with the snow's shading kept at twilight (`WINTER_EVENING`, `WINTER_SNOW_SHADING`; see
+[`..`](../README.md#changes-from-c3xs-copy)). `stage_run.sh` takes the same Winter settings,
+and its snow shading measures the snow on this repo's Summer + Winter terrain `1200`, as
+`generate.sh` does (`ART=` points it at another `Art` folder). So a staged sheet still comes out
+the same as the release's. `dryrun.sh` leaves both off: it checks the pipeline against the stock
+art.
 
 **Previews.** Each script's usage is at its top.
 

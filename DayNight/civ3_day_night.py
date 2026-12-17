@@ -29,6 +29,7 @@ from typing import Iterable, List, Sequence, Tuple, Set, Dict, Optional
 
 from PIL import Image
 from civ3_city_lights import is_night_hour
+import snow_shading
 from protected_pixels import PROTECTED_RANGES_ENT_COMPLEX
 
 # Fallback behavior if the palette is full and we cannot allocate a new index
@@ -390,6 +391,7 @@ GOLDEN_DAWN = dict(offset=1.0, before=0.8, after=1.4,
                    bright=0.15, gray=0.40, blue=0.85, filter=0.40, rgb=(1.00, 0.78, 0.45))
 SUNSET_GLOW = dict(offset=-1.0, before=1.2, after=0.7,
                    bright=0.05, gray=0.25, blue=0.30, filter=0.35, rgb=(1.00, 0.55, 0.45))
+SNOW_TWILIGHT_SIGMA = 1.5  # hours: --snow-shading is full at sunrise / sunset and fades by night
 GLOW_MIN = 0.005  # weaker than this is treated as none, so night hours stay byte-identical
 # Blue-leaning colours (water, snow shade) mostly keep the plain twilight tint, so water doesn't
 # turn green and shadows stay cool against the lit surfaces. Coolness is ((g+b)/2 - r) / max;
@@ -409,6 +411,7 @@ def hour_adjustments(
     twilight_sigma: float,
     dawn_gold: float = 0.0,
     sunset_glow: float = 0.0,
+    sunset_warmth: float = 1.0,
 ) -> dict:
     """
     hour_value can be fractional (e.g., 19.5 for 19:30). Period is 24h.
@@ -423,9 +426,11 @@ def hour_adjustments(
     daylight = max(0.0, cos(pi * (h - 12.0) / 12.0))  # 0..1
     night = 1.0 - daylight
 
-    # Warmth around sunrise/sunset
+    # Warmth around sunrise/sunset. sunset_warmth scales the evening's share only: it starts
+    # after noon, so the noon reference, and with it every morning hour, stays the same.
+    dusk = sunset_warmth if h > 12.0 else 1.0
     warmth = 0.85 * (_gauss(h, sunrise_center, twilight_sigma) +
-                     _gauss(h, sunset_center, twilight_sigma))
+                     dusk * _gauss(h, sunset_center, twilight_sigma))
     warmth *= warmth_scale
 
     # Brightness: darker at night; scaled by darkness_scale (>1 = darker nights)
@@ -782,8 +787,10 @@ def adjust_palette_for_time(
     noon_anchor: bool = False,
     dawn_gold: float = 0.0,
     sunset_glow: float = 0.0,
+    sunset_warmth: float = 1.0,
 ) -> List[int]:
     look = dict(
+        sunset_warmth=sunset_warmth,
         warmth_scale=warmth_scale,
         blue_scale=blue_scale,
         darkness_scale=darkness_scale,
@@ -868,6 +875,24 @@ def copy_noon_to_label(noon_dir: Path, label_dir: Path) -> List[Path]:
     return copied
 
 
+def snow_reference_sheets(folders: Sequence[Path]) -> List[Path]:
+    """
+    The noon sheets --snow-shading measures the snow on: every .pcx in the folders, a later
+    folder's file replacing an earlier one of the same name (any case), as generate.sh builds a
+    season's 1200 from Summer's and the season's own. Light annotations and templates are left out.
+    """
+    found: Dict[str, Path] = {}
+    for folder in folders:
+        for src in sorted(Path(folder).iterdir()):
+            name = src.name.lower()
+            if src.is_file() and name.endswith(".pcx") and not name.endswith("_lights.pcx") \
+                    and "template" not in name:
+                found[name] = src
+    if not found:
+        raise SystemExit(f"--snow-reference: no sheets in {', '.join(map(str, folders))}")
+    return [found[k] for k in sorted(found)]
+
+
 def label_to_hour_value(label: str) -> float:
     """Convert 'HHMM' or '2400' to hour value (fractional hours)."""
     if label == "2400":
@@ -903,12 +928,41 @@ def process_time_label(
     noon_anchor: bool = False,
     dawn_gold: float = 0.0,
     sunset_glow: float = 0.0,
+    sunset_warmth: float = 1.0,
+    snow_strength: float = 0.0,
+    snow_gain: float = 1.0,
+    snow_reference: Optional[Sequence[Path]] = None,
 ) -> None:
     noon_dir = base_dir / noon_label
     out_dir = base_dir / label
     hour_value = label_to_hour_value(label)
 
     copied_files = copy_noon_to_label(noon_dir, out_dir)
+
+    tint_kw = dict(
+        warmth_scale=warmth_scale, blue_scale=blue_scale, darkness_scale=darkness_scale,
+        desat_scale=desat_scale, sat_boost=sat_boost, contrast=contrast,
+        sunrise_center=sunrise_center, sunset_center=sunset_center, twilight_sigma=twilight_sigma,
+        noon_blend=noon_blend, noon_sigma=noon_sigma, noon_window_start=noon_window_start,
+        noon_window_end=noon_window_end, noon_window_soft=noon_window_soft,
+        noon_anchor=noon_anchor, dawn_gold=dawn_gold, sunset_glow=sunset_glow,
+        sunset_warmth=sunset_warmth,
+    )
+
+    # Snow shading (snow_shading.py) is for twilight: full at sunrise / sunset, gone by night.
+    snow_k = snow_strength * max(_gauss(hour_value, sunrise_center, SNOW_TWILIGHT_SIGMA),
+                                 _gauss(hour_value, sunset_center, SNOW_TWILIGHT_SIGMA))
+    snow_ref = None
+    if snow_k >= 0.05:          # ~3.7 h from sunrise / sunset; 22:00 and 02:00 stay untouched
+        sheets = []
+        for pcx_path in snow_reference_sheets(snow_reference) if snow_reference else copied_files:
+            with Image.open(pcx_path) as im:
+                if im.mode != "P":
+                    continue
+                pal = get_palette(im)
+                sheets.append((pal, adjust_palette_for_time(pal, hour_value, reserved_colors, **tint_kw),
+                               im.histogram()[:256]))
+        snow_ref = snow_shading.Reference(sheets)
 
     for pcx_path in copied_files:
         with Image.open(pcx_path) as im:
@@ -936,25 +990,18 @@ def process_time_label(
 
             new_pal = adjust_palette_for_time(
                 pal, hour_value, effective_reserved_colors,
-                reserved_indices=reserved_idx,
-                warmth_scale=warmth_scale,
-                blue_scale=blue_scale,
-                darkness_scale=darkness_scale,
-                desat_scale=desat_scale,
-                sat_boost=sat_boost,
-                contrast=contrast,
-                sunrise_center=sunrise_center,
-                sunset_center=sunset_center,
-                twilight_sigma=twilight_sigma,
-                noon_blend=noon_blend,
-                noon_sigma=noon_sigma,
-                noon_window_start=noon_window_start,
-                noon_window_end=noon_window_end,
-                noon_window_soft=noon_window_soft,
-                noon_anchor=noon_anchor,
-                dawn_gold=dawn_gold,
-                sunset_glow=sunset_glow,
+                reserved_indices=reserved_idx, **tint_kw,
             )
+
+            if snow_ref is not None:
+                skip = set(reserved_idx) | {254, 255} | {
+                    i for i in range(256) if tuple(pal[3 * i: 3 * i + 3]) in reserved_by_color_rgbs}
+                shaded = snow_shading.restore(pal, new_pal, snow_ref, snow_k, gain=snow_gain, skip=skip)
+                for i in range(256):
+                    c = tuple(shaded[3 * i: 3 * i + 3])
+                    if c != tuple(new_pal[3 * i: 3 * i + 3]):
+                        c = _nudge_if_reserved(c, reserved_by_color_rgbs, tuple(pal[3 * i: 3 * i + 3]))
+                        new_pal[3 * i: 3 * i + 3] = list(c)
 
             set_palette(im, new_pal)
             im.save(pcx_path, format="PCX")
@@ -1018,6 +1065,19 @@ def main():
     p.add_argument("--sunset-glow", type=float, default=0.0,
                    help="Strength of the rose light before sunset, peaking an hour before --sunset-center "
                         "(0 = off, C3X's look; 1 = this repo's look).")
+    p.add_argument("--snow-shading", type=float, default=0.0,
+                   help="0..1: at twilight, give snow back the share of its noon shading that the hour's "
+                        "tint took away (snow_shading.py). Full at sunrise / sunset, gone by night. 0 = off.")
+    p.add_argument("--snow-reference", type=Path, nargs="+", metavar="DIR",
+                   help="With --snow-shading: the noon folders to measure the snow on (a later folder's "
+                        "sheet replaces an earlier one of the same name). Give every set of a season the "
+                        "same folders, so a colour shades the same way in all of them. Default: the "
+                        "sheets being processed.")
+    p.add_argument("--snow-gain", type=float, default=1.0,
+                   help="With --snow-shading: the shading to aim for, as a share of noon's (1 = noon's).")
+    p.add_argument("--sunset-warmth", type=float, default=1.0,
+                   help="Scale for the evening half of the --warmth bump: below 1 the hours after noon "
+                        "go less red toward sunset; the morning is unchanged (1 = as before).")
 
     # Index remap control
     g = p.add_mutually_exclusive_group()
@@ -1060,7 +1120,8 @@ def main():
     print(f"Time step: {args.step_minutes} minutes")
     print(f"Green pixels→magenta + remove #00FF00 from palette: {'ON' if do_index_remap else 'OFF'}")
     print(f"Noon anchor: {'ON' if args.noon_anchor else 'OFF'}")
-    print(f"Dawn gold: {args.dawn_gold:g}   Sunset glow: {args.sunset_glow:g}")
+    print(f"Dawn gold: {args.dawn_gold:g}   Sunset glow: {args.sunset_glow:g}   Sunset warmth: {args.sunset_warmth:g}"
+          f"   Snow shading: {args.snow_shading:g} (gain {args.snow_gain:g})")
     print(f"Generating labels: {', '.join(labels)}")
 
     for lbl in labels:
@@ -1085,6 +1146,10 @@ def main():
             noon_anchor=args.noon_anchor,
             dawn_gold=args.dawn_gold,
             sunset_glow=args.sunset_glow,
+            sunset_warmth=args.sunset_warmth,
+            snow_strength=args.snow_shading,
+            snow_gain=args.snow_gain,
+            snow_reference=args.snow_reference,
         )
 
     print("Done.")
