@@ -1,6 +1,6 @@
 """Crop and label the 96 frames, and put them together as a gif with gifski.
 
-usage: assemble.py <x> <y> <w> <h> <out.gif> [quality 1-100, default 95] [fps, default 3]
+usage: assemble.py <x> <y> <w> <h> <out.gif> [quality 1-100, default 95] [fps, default 2]
 
 The loop starts at Summer noon and runs through Fall, Winter and Spring back to Summer; the
 season changes at midnight. Each frame gets its season and hour, in the game's font when
@@ -28,7 +28,7 @@ def main(argv):
     x, y, w, h = map(int, argv[1:5])
     out = argv[5]
     quality = argv[6] if len(argv) > 6 else "95"
-    fps = argv[7] if len(argv) > 7 else "3"
+    fps = argv[7] if len(argv) > 7 else "2"
     gifski = shutil.which("gifski") or "/opt/homebrew/bin/gifski"
     font_file = os.path.join(os.environ.get("CIV3_GAME", ""), "LSANS.TTF")
     font = ImageFont.truetype(font_file, 15) if os.path.exists(font_file) else ImageFont.load_default()
