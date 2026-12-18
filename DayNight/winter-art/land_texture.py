@@ -22,7 +22,8 @@ a 1 px blur. Coast, blend shapes and transparency don't change.
   and b -3.5 more). The patches are Summer tundra's own light and dark, a few to ~15 px across.
   Every open tundra square on the map is drawn with one tile, so random patches would repeat
   as the same blobs; Summer's pattern was painted to hide that, and joins up across tiles.
-- Irrigation sheets get their ground's colour change on the fields only, and no stones.
+- Irrigation sheets get their ground's colour change on the fields only, and no stones. On the
+  plains sheet, only the fields' snow: the canals' banks and shadows keep their painted colour.
 
 The settings below can be overridden from the environment while tuning (e.g. PEBBLES=12).
 """
@@ -45,6 +46,11 @@ def _env(name, default):
 SNOW = np.array((98.7, -0.1, -0.9))     # Lab mean of the painted desert: the white snow
 PLAINS_K = _env("PLAINS_K", 2.0)        # x the plains' lightness difference from the snow
 PLAINS_KC = _env("PLAINS_KC", 2.5)      # x its warm colour difference
+# On the plains irrigation sheet, only the snow of the fields is plains: the canals' grey banks
+# and shadows are much darker (L 63-80) than any plains pixel (L 89 and up), and doubling their
+# difference from the snow turned them near-black. The change fades in between these lightnesses.
+PLAINS_IRR_L0 = _env("PLAINS_IRR_L0", 80.0)
+PLAINS_IRR_L1 = _env("PLAINS_IRR_L1", 90.0)
 DESERT_DIM = _env("DESERT_DIM", 1.5)    # L taken off the desert
 PEBBLES = _env("PEBBLES", 18)           # stones per 1,000 desert pixels
 PEBBLE_L = _env("PEBBLE_L", 74)         # the stones' mean lightness
@@ -279,6 +285,9 @@ def do_irrigation(src, out, name):
     channel = (ls[..., 1] < -12) & (ls[..., 2] < 8)                         # cyan water
     field = gaussian_filter((~channel & op & (xs < 254)).astype(float), 0.7) * op
     lab = to_lab(pw[xw])
+    if ground == "plains":
+        t = np.clip((lab[..., 0] - PLAINS_IRR_L0) / (PLAINS_IRR_L1 - PLAINS_IRR_L0), 0, 1)
+        field = field * t * t * (3 - 2 * t)
     lab = {"plains": lambda: plains(lab, field), "desert": lambda: desert_dim(lab, field),
            "tundra": lambda: tundra(lab, field, ls, op)}[ground]()
     err = write(out, src_path, xw, lab)

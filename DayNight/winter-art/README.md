@@ -182,7 +182,8 @@ byte for byte: all 70 terrain files and the 49 districts it shares with the rele
 extra districts matched pixel for pixel and colour for colour. Their 1800 files hadn't been
 normalized, so only the header and palette entry 254 differed. At 0100, 0200 and 2400, 14
 terrain sheets and `WindFarm` were still June's, made with C3X's older scripts. Remade the same
-day with the softer Winter evening, all 1888 changed files were installed.
+day with the softer Winter evening, all 1888 changed files were installed, and after the
+plains irrigation fix another 444 plus the new `1200/irrigation PLAINS.pcx`.
 
 **Publishing the result**
 
@@ -356,7 +357,15 @@ plains, desert and tundra, and keeps them a snowfield.
   Summer tundra's own light and dark, a few to about 15 px across. Every open tundra square on
   the map is drawn with the same tile, so random patches repeated as the same blobs on every
   square; Summer's pattern was painted to hide that, and joins up across tiles.
-- **Irrigation.** The irrigation fields get their ground's colour change, and no stones.
+- **Irrigation.** The irrigation fields get their ground's colour change, and no stones. On
+  the plains sheet only the fields' snow does: the canals' grey banks and shadows keep their
+  painted colour, and the change fades in between L 80 and 90 (`PLAINS_IRR_L0`, `_L1`). Until
+  2026-12-17 the whole field got it. The banks (L 63–80, darker than any plains pixel, which
+  start at L 89) had their difference from the snow doubled, which turned about 1,800 pixels
+  near-black (down to L 28) and made irrigated plains look dirty. The snow shading measures
+  every Winter terrain noon sheet, this one too, so the fix also nudged 402 other files at
+  0300–0600 and 1700–2100. Their night lights are re-quantised, so lit pixels in about 1% of a
+  sheet changed colour. That is noise, not a visible change.
 
 Land types come from Summer's sheet of the same name, as for every Winter land sheet. Means of
 the pure tiles, in Lab:
