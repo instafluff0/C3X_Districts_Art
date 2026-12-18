@@ -103,6 +103,11 @@ loop takes 48 s. 5 fps and then 3 fps still went by too fast. Only the 24 Winter
 retaken. Summer noon and Fall 22:00, retaken in the new clones, matched the old frames pixel for
 pixel, so the other seasons' frames were kept.
 
+Winter's 24 frames were retaken on 2026-12-17 with its softer evening (`WINTER_EVENING`, see
+[`..`](../README.md#changes-from-c3xs-copy)), in fresh clones. 0000–0200 and 0700–1200 came out
+pixel for pixel as before; 0300–0600 and 1300–2300 changed. Since then `check_frames.py`
+doesn't expect Winter's 2100–2300 to match its 0100–0300. The gif is 9.6 MB.
+
 What was learned making it:
 
 - **Nothing in the crop moves.** The earlier save had a galley in the lake west of Kyoto, and

@@ -4,7 +4,8 @@ usage: check_frames.py <x> <y> <w> <h>       (the crop assemble.py will use)
 
 Fails if a frame is missing, if the unit panel differs between frames (a turn ended, or another
 unit got selected), or if anything inside the crop moves: hours whose art is identical (0100 and
-2300, 0200 and 2200, 0300 and 2100) must match there pixel for pixel. Also prints each season's
+2300, 0200 and 2200, 0300 and 2100) must match there pixel for pixel, except in Winter, whose
+evening is less red than its morning (generate.sh's WINTER_EVENING). Also prints each season's
 brightness by hour (noon should be the brightest) and lists frames with a lot of parchment-
 coloured pixels, which might be a dialog over the map; in Winter that's usually just snow.
 """
@@ -19,6 +20,7 @@ WORK = os.environ.get("GIF_WORK", os.path.join(HERE, "..", "build", "cycle_gif")
 SEASONS = ["summer", "fall", "winter", "spring"]
 PANEL = (760, 645, 995, 760)          # the unit panel, bottom right: x0, y0, x1, y1
 SAME_ART = [(1, 23), (2, 22), (3, 21)]
+SAME_ART_SEASONS = ["summer", "fall", "spring"]   # Winter's evening has its own warmth
 
 
 def load(s, h):
@@ -40,7 +42,7 @@ def main(x, y, w, h):
             problems.append(f"{s} {hr:02d}: the unit panel differs")
         if (np.abs(a[60:600, 100:900] - parch).sum(2) < 18).mean() > 0.02:
             look.append(f"{s} {hr:02d}")
-    for s in SEASONS:
+    for s in SAME_ART_SEASONS:
         for a, b in SAME_ART:
             fa, fb = frames[(s, a)], frames[(s, b)]
             if fa is not None and fb is not None:
